@@ -2,3 +2,4 @@
 *.xlsx
 .Rhistory
 .RData
+*.log
