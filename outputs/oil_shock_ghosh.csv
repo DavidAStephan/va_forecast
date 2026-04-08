@@ -1,0 +1,116 @@
+"industry_code","industry_name","x_base","x_shocked","delta_x","gva_base","gva_shocked","delta_gva","delta_gva_pct"
+"1701","Petroleum and coal product manufacturing",18862,16712,-2150,4447,3940,-507,-11.3997271273465
+"701","Oil and gas extraction",130137,129562,-575,100577,100132,-445,-0.44199234338349
+"4601","Road transport",78719,78544,-176,32995,32922,-74,-0.223045369910096
+"601","Coal mining",138598,138505,-93,102053,101985,-69,-0.0672267900630493
+"801","Iron ore mining",127009,126922,-88,99039,98970,-68,-0.0690049402700643
+"3201","Construction services",315594,315412,-183,93987,93933,-54,-0.0578457667902009
+"3301","Wholesale trade",180688,180625,-63,98694,98659,-34,-0.0349404622912849
+"3101","Heavy and civil engineering construction",97803,97717,-85,37724,37691,-33,-0.0871287067808807
+"3901","Retail trade",177703,177653,-50,105913,105883,-30,-0.0282876529568609
+"6901","Professional, scientific and technical services",263537,263488,-49,137082,137057,-25,-0.0185925304661757
+"101","Sheep, grains, beef and dairy cattle",69669,69613,-55,30833,30808,-24,-0.0791695739727632
+"4801","Water, pipeline and other transport",12103,12059,-45,5312,5292,-20,-0.367964089059638
+"3001","Residential building construction",119499,119406,-93,23798,23779,-19,-0.07820651923049
+"103","Other agriculture",36692,36656,-36,18923,18905,-18,-0.0970296027137241
+"5201","Transport support services and storage",92490,92455,-35,42800,42784,-16,-0.0379496092375066
+"8401","Health care services",150808,150784,-24,100086,100070,-16,-0.0158376812019433
+"7501","Public administration and regulatory services",138537,138510,-27,75949,75934,-15,-0.0195376420569392
+"802","Non-ferrous metal ore mining",63548,63497,-51,18105,18090,-14,-0.0796705092236291
+"4501","Food and beverage services",91221,91194,-27,44904,44891,-13,-0.0296392825890326
+"4901","Air and space transport",32024,31986,-38,11080,11067,-13,-0.118442078509741
+"5801","Telecommunication services",59457,59423,-34,22193,22180,-13,-0.0578488490740947
+"7601","Defence",46534,46509,-24,23997,23984,-13,-0.0525627869198292
+"6201","Finance",149844,149829,-15,116573,116562,-12,-0.00993758529806856
+"8601","Residential care and social assistance services",125549,125533,-16,91003,90991,-11,-0.0124555040164671
+"5101","Postal and courier pick-up and delivery service",21962,21930,-32,6975,6965,-10,-0.144655837824951
+"6401","Auxiliary finance and insurance services",75191,75172,-19,38627,38618,-10,-0.025514800758558
+"7701","Public order and safety",40488,40472,-16,25515,25505,-10,-0.0398607256278766
+"301","Forestry and logging",4325,4309,-17,2233,2224,-9,-0.384055796579642
+"2801","Water supply, sewerage and drainage services",28263,28245,-18,14923,14914,-9,-0.062589607078274
+"3002","Non-residential building construction",75897,75851,-46,14613,14604,-9,-0.0606591114346965
+"6700","Imputed rent for owner-occupiers",192599,192588,-11,161510,161501,-9,-0.00550919885128278
+"7210","Employment, travel agency and other administrative services",107583,107569,-13,71202,71193,-9,-0.0125096790315661
+"1803","Basic chemical manufacturing",21022,20994,-29,6053,6044,-8,-0.136363312872851
+"4701","Rail transport",18326,18310,-16,9375,9366,-8,-0.0894228735879861
+"6702","Non-residential property operators and real estate services",101950,101935,-16,53369,53361,-8,-0.0154113751379934
+"901","Non-metallic mineral mining",26983,26972,-11,17863,17855,-7,-0.0410283546500252
+"2102","Basic non-ferrous metal manufacturing",54601,54518,-83,4042,4036,-6,-0.15168562043078
+"8010","Primary and secondary education services (including pre-schools and special schools)",87430,87421,-9,64492,64486,-6,-0.010074700187651
+"1101","Meat and meat product manufacturing",40660,40634,-26,7895,7890,-5,-0.0632840024179077
+"7001","Computer systems design and related services",80073,80064,-9,44033,44028,-5,-0.0111719691121973
+"8110","Technical, vocational and tertiary education services (including undergraduate and postgraduate)",62423,62415,-9,39175,39169,-5,-0.0137560104141492
+"102","Poultry and other livestock",11073,11065,-7,5859,5855,-4,-0.0664136352772437
+"1001","Exploration and mining support services",24856,24847,-8,12544,12540,-4,-0.0339575030586017
+"1401","Sawmill product manufacturing",6099,6088,-11,2019,2015,-4,-0.175147576237375
+"1402","Other wood product manufacturing",12457,12448,-9,5231,5227,-4,-0.0737760427801607
+"1901","Polymer product manufacturing",16362,16352,-10,5853,5849,-4,-0.0633913309197015
+"2202","Structural metal product manufacturing",23655,23645,-10,8524,8520,-4,-0.0422747282812138
+"2601","Electricity generation",25036,25011,-25,3635,3631,-4,-0.100249796045619
+"2605","Electricity transmission, distribution, on selling and electricity market operation",62421,62408,-14,20478,20474,-4,-0.0217260326035069
+"2901","Waste collection, treatment and disposal services",23139,23125,-14,6141,6138,-4,-0.0588316211642988
+"5401","Publishing (except internet and music publishing)",29307,29296,-11,10994,10989,-4,-0.0372215575835265
+"6301","Insurance and superannuation funds",64319,64306,-13,18751,18747,-4,-0.0204811316209219
+"401","Fishing, hunting and trapping",2920,2915,-5,1490,1488,-3,-0.169814358318856
+"501","Agriculture, forestry and fishing support services",15814,15803,-12,4231,4228,-3,-0.073756826472425
+"2101","Iron and steel manufacturing",15739,15728,-11,3555,3553,-3,-0.0716722670820598
+"4401","Accommodation",22690,22683,-7,10863,10860,-3,-0.030614142513953
+"6601","Rental and hiring services (except real estate)",31885,31874,-10,10091,10087,-3,-0.0329078683533392
+"6701","Actual rent for housing",61006,61002,-4,42454,42451,-3,-0.0070402489057122
+"9401","Automotive repair and maintenance",26459,26451,-8,10687,10684,-3,-0.0296019599751466
+"201","Aquaculture",3311,3306,-5,1293,1291,-2,-0.160210833299672
+"1103","Dairy product manufacturing",17574,17562,-12,3146,3144,-2,-0.0698283190660018
+"1108","Sugar and confectionery manufacturing",11717,11711,-6,3062,3061,-2,-0.0492240505898267
+"1109","Other food product manufacturing",16398,16390,-9,4625,4623,-2,-0.0518682674965284
+"2003","Cement, lime and ready-mixed concrete manufacturing",11721,11713,-8,3282,3280,-2,-0.0705759319651561
+"2204","Other fabricated metal product manufacturing",10733,10729,-5,3788,3786,-2,-0.0424735610651045
+"2301","Motor vehicles and parts; other transport equipment manufacturing",15305,15300,-4,5311,5309,-2,-0.0288074970438458
+"2405","Specialised and other machinery and equipment manufacturing",18852,18847,-5,7309,7308,-2,-0.0249366424741461
+"5701","Internet service providers, internet publishing and broadcasting, websearch portals and data processing",23466,23461,-5,9797,9795,-2,-0.0205425848000594
+"7310","Building cleaning, pest control and other support services",28463,28457,-6,12520,12518,-2,-0.0196527309327088
+"9101","Sports and recreation",25736,25730,-7,8589,8586,-2,-0.02554576225999
+"9402","Other repair and maintenance",21969,21964,-5,7297,7295,-2,-0.0224660466175086
+"9501","Personal services",18045,18040,-5,7366,7364,-2,-0.0269794410902984
+"1104","Fruit and vegetable product manufacturing",6592,6589,-4,1319,1318,-1,-0.0531066501152929
+"1106","Grain mill and cereal product manufacturing",7832,7827,-5,1347,1346,-1,-0.0593052792075442
+"1107","Bakery product manufacturing",10407,10402,-4,3391,3389,-1,-0.0420247078144387
+"1201","Soft drinks, cordials and syrup manufacturing",6530,6528,-3,1507,1507,-1,-0.0384895722007028
+"1202","Beer manufacturing",5469,5466,-3,2036,2035,-1,-0.048603180250714
+"1205","Wine, spirits and tobacco",6399,6395,-4,2107,2105,-1,-0.0596075744613295
+"1501","Pulp, paper and paperboard manufacturing",2940,2937,-3,712,711,-1,-0.0850786232875791
+"1502","Paper stationery and other converted paper product manufacturing",7235,7232,-4,1975,1974,-1,-0.0507945132746945
+"1601","Printing (including the reproduction of recorded media)",5768,5767,-2,2582,2581,-1,-0.0278333701210525
+"1801","Human pharmaceutical and medicinal product manufacturing",10476,10472,-3,3636,3635,-1,-0.0326691314573312
+"1804","Cleaning compounds and toiletry preparation manufacturing",4812,4810,-2,2242,2241,-1,-0.0375457036336041
+"2001","Glass and glass product manufacturing",4687,4684,-3,1895,1894,-1,-0.0619783572603538
+"2004","Plaster and concrete product manufacturing",4372,4370,-2,1609,1608,-1,-0.0444303121673784
+"2203","Metal containers and other sheet metal product manufacturing",5541,5539,-2,2607,2606,-1,-0.0359932589286512
+"2302","Ships and boat manufacturing",7426,7423,-3,3129,3128,-1,-0.0386932061656803
+"2303","Railway rolling stock manufacturing",5747,5742,-4,1477,1476,-1,-0.0777346582199049
+"2304","Aircraft manufacturing",6194,6191,-4,2098,2097,-1,-0.0578236113677738
+"2401","Professional, scientific, computer and electronic equipment manufacturing",13834,13832,-2,7912,7911,-1,-0.0134608265218102
+"2403","Electrical equipment manufacturing",6423,6422,-1,2469,2468,-1,-0.0215744680090006
+"2501","Furniture manufacturing",7341,7338,-3,2926,2925,-1,-0.0369842765874791
+"2701","Gas supply",6777,6775,-2,2390,2389,-1,-0.0303215339238907
+"5501","Motion picture and sound recording",10831,10826,-4,3208,3207,-1,-0.0381441794805628
+"5601","Broadcasting (except internet)",10623,10621,-2,4143,4142,-1,-0.0185593183723099
+"8210","Arts, sports, adult and other education services (including community education)",13905,13903,-2,8775,8774,-1,-0.0136596821996135
+"8901","Heritage, creative and performing arts",10816,10814,-2,5090,5089,-1,-0.0181977141759976
+"9201","Gambling",12580,12577,-3,4772,4772,-1,-0.020558516405118
+"9502","Other services",14495,14494,-1,13364,13363,-1,-0.00799896075946808
+"1102","Processed seafood manufacturing",1462,1461,-1,406,406,0,-0.0935023167393037
+"1105","Oils and fats manufacturing",2907,2905,-2,478,477,0,-0.0677025064704706
+"1301","Textile manufacturing",440,440,0,188,188,0,-0.0624166589278585
+"1302","Tanned leather, dressed fur and leather product manufacturing",801,801,0,258,258,0,-0.0520879060238885
+"1303","Textile product manufacturing",3440,3439,-1,1371,1371,0,-0.0309319227506198
+"1304","Knitted product manufacturing",51,51,0,28,28,0,-0.0263732255397355
+"1305","Clothing manufacturing",957,957,0,581,581,0,-0.00936692578867723
+"1306","Footwear manufacturing",437,436,0,203,203,0,-0.0752964240339268
+"1802","Veterinary pharmaceutical and medicinal product manufacturing",1198,1198,0,377,377,0,-0.0145572397641
+"1902","Natural rubber product manufacturing",1111,1110,0,544,544,0,-0.0446171268616072
+"2002","Ceramic product manufacturing",1910,1910,-1,885,884,0,-0.0352036300728233
+"2005","Other non-metallic mineral product manufacturing",2415,2414,-1,1046,1045,0,-0.0414053586682352
+"2201","Forged iron and steel product manufacturing",1213,1213,0,542,542,0,-0.0394168093789071
+"2404","Domestic appliance manufacturing",1933,1932,0,791,791,0,-0.0253050141277806
+"2502","Other manufactured products",3162,3161,-1,1495,1495,0,-0.0309199949131354
+"6001","Library and other information services",2174,2174,0,1646,1646,0,-0.00712076932530347
