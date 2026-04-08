@@ -1,3 +1,5 @@
+Warning message:
+package 'dplyr' was built under R version 4.2.3 
 
 ════ SECTION 1 — DOWNLOAD ══════════════════════════════════
   [SKIP] 5209055001DO001_202223.xlsx 
@@ -667,40 +669,62 @@ SNA sheets: Index | Data1 | Enquiries
   G diagonal: min=1.0000  max=1.6955
   Ghosh reconstruction (v' G vs x): max=4.623%  median=0.917%
 
-  Running oil import supply shock (80% of normal supply)...
-  Shocked sectors:
-    [9] Oil and gas extraction
-    [37] Petroleum and coal product manufacturing
+  Petroleum product row(s) matched: Oil and gas extraction, Petroleum and coal product manufacturing
+  Total imported refined petroleum (Z_m row sum): $55739 m
+  As share of total competing imports:            19.0%
 
-  Import shock size:       $2662 m
-  Total GVA impact:        $-1807 m
-  As % of total GVA:      -0.08%
+  [Diagnostic] Top 20 industries by imported refined petroleum use ($m):
+    Industry                                           Petrol imp % of total
+    Petroleum and coal product manufacturing                 9639    17.3%
+    Road transport                                           7579    13.6%
+    Air and space transport                                  6275    11.3%
+    Coal mining                                              4085     7.3%
+    Iron ore mining                                          3819     6.9%
+    Construction services                                    2693     4.8%
+    Sheep, grains, beef and dairy cattle                     1686     3.0%
+    Non-ferrous metal ore mining                             1665     3.0%
+    Residential building construction                        1283     2.3%
+    Other agriculture                                        1239     2.2%
+    Heavy and civil engineering construction                 1102     2.0%
+    Telecommunication services                                856     1.5%
+    Forestry and logging                                      817     1.5%
+    Wholesale trade                                           733     1.3%
+    Postal and courier pick-up and delivery service           727     1.3%
+    Water supply, sewerage and drainage services              661     1.2%
+    Professional, scientific and technical services           613     1.1%
+    Rail transport                                            599     1.1%
+    Non-residential building construction                     525     0.9%
+    Basic non-ferrous metal manufacturing                     525     0.9%
+
+  Running refined petroleum import shock (20% reduction)...
+  Import shock size: $11148 m (3.8% of total competing imports)
+  Total GVA impact:  $-8593 m
+  As % of total GVA: -0.36%
 
   Industry                                           Base GVA     Δ GVA    % chg
   --------------------------------------------------------------------------------
-  [Direct]
-  Petroleum and coal product manufacturing               4447       -507  -11.40%
-  Oil and gas extraction                               100577       -445   -0.44%
-  [Top 15 downstream]
-  Road transport                                        32995        -74   -0.22%
-  Coal mining                                          102053        -69   -0.07%
-  Iron ore mining                                       99039        -68   -0.07%
-  Construction services                                 93987        -54   -0.06%
-  Wholesale trade                                       98694        -34   -0.03%
-  Heavy and civil engineering construction              37724        -33   -0.09%
-  Retail trade                                         105913        -30   -0.03%
-  Professional, scientific and technical services      137082        -25   -0.02%
-  Sheep, grains, beef and dairy cattle                  30833        -24   -0.08%
-  Water, pipeline and other transport                    5312        -20   -0.37%
-  Residential building construction                     23798        -19   -0.08%
-  Other agriculture                                     18923        -18   -0.10%
-  Transport support services and storage                42800        -16   -0.04%
-  Health care services                                 100086        -16   -0.02%
-  Public administration and regulatory services         75949        -15   -0.02%
+  [Top 20 most affected]
+  Road transport                                        32995       -785   -2.38%
+  Coal mining                                          102053       -746   -0.73%
+  Iron ore mining                                       99039       -722   -0.73%
+  Air and space transport                               11080       -471   -4.25%
+  Petroleum and coal product manufacturing               4447       -465  -10.46%
+  Construction services                                 93987       -457   -0.49%
+  Wholesale trade                                       98694       -293   -0.30%
+  Sheep, grains, beef and dairy cattle                  30833       -246   -0.80%
+  Professional, scientific and technical services      137082       -233   -0.17%
+  Retail trade                                         105913       -224   -0.21%
+  Heavy and civil engineering construction              37724       -192   -0.51%
+  Other agriculture                                     18923       -181   -0.96%
+  Transport support services and storage                42800       -166   -0.39%
+  Oil and gas extraction                               100577       -147   -0.15%
+  Non-ferrous metal ore mining                          18105       -147   -0.81%
+  Residential building construction                     23798       -142   -0.60%
+  Public administration and regulatory services         75949       -120   -0.16%
+  Health care services                                 100086       -114   -0.11%
+  Telecommunication services                            22193       -112   -0.50%
+  Defence                                               23997       -100   -0.42%
 
   [OK] oil_shock_ghosh.csv
   [OK] ghosh_inverse.csv
-  [OK] io_model.rds (updated with G, B, primary_inputs)
-Done.
-sv
   [OK] io_model.rds (updated with G, B, primary_inputs)

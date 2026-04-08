@@ -1,0 +1,8 @@
+cat("R is working\n")
+cat(paste("R version:", R.version$major, R.version$minor), "\n")
+cat(paste("Working dir:", getwd()), "\n")
+sink("C:/Users/david/va_forecast/test_output.txt")
+cat("Sink test: R is working\n")
+cat(paste("R version:", R.version$major, ".", R.version$minor, "\n", sep=""))
+cat(paste("Working dir:", getwd(), "\n"))
+sink()

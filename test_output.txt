@@ -1,0 +1,3 @@
+Sink test: R is working
+R version:4.2.1
+Working dir: C:/Users/david/va_forecast 

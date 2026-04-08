@@ -1,0 +1,20 @@
+starting install
+Installing package into 'C:/Users/david/AppData/Local/R/win-library/4.2'
+(as 'lib' is unspecified)
+
+  There is a binary version available (and will be installed) but the
+  source version is later:
+     binary source
+xfun   0.43   0.57
+
+trying URL 'https://cran.rstudio.com/bin/windows/contrib/4.2/xfun_0.43.zip'
+Content type 'application/zip' length 483588 bytes (472 KB)
+==================================================
+downloaded 472 KB
+
+package 'xfun' successfully unpacked and MD5 sums checked
+
+The downloaded binary packages are in
+	C:\Users\david\AppData\Local\Temp\RtmpyEPJSr\downloaded_packages
+done
+exit 0

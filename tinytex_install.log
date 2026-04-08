@@ -1,0 +1,90 @@
+Installing package into 'C:/Users/david/AppData/Local/R/win-library/4.2'
+(as 'lib' is unspecified)
+also installing the dependency 'xfun'
+
+
+  There are binary versions available but the source versions are later:
+        binary source needs_compilation
+xfun      0.43   0.57              TRUE
+tinytex   0.50   0.59             FALSE
+
+installing the source packages 'xfun', 'tinytex'
+
+trying URL 'https://cran.rstudio.com/src/contrib/xfun_0.57.tar.gz'
+Content type 'application/x-gzip' length 172719 bytes (168 KB)
+==================================================
+downloaded 168 KB
+
+trying URL 'https://cran.rstudio.com/src/contrib/tinytex_0.59.tar.gz'
+Content type 'application/x-gzip' length 37498 bytes (36 KB)
+==================================================
+downloaded 36 KB
+
+* installing *source* package 'xfun' ...
+** package 'xfun' successfully unpacked and MD5 sums checked
+** using staged installation
+** libs
+gcc  -I"C:/PROGRA~1/R/R-42~1.1/include" -DNDEBUG     -I"C:/rtools42/x86_64-w64-mingw32.static.posix/include"     -O2 -Wall  -std=gnu99 -mfpmath=sse -msse2 -mstackrealign  -c base64.c -o base64.o
+gcc  -I"C:/PROGRA~1/R/R-42~1.1/include" -DNDEBUG     -I"C:/rtools42/x86_64-w64-mingw32.static.posix/include"     -O2 -Wall  -std=gnu99 -mfpmath=sse -msse2 -mstackrealign  -c init.c -o init.o
+gcc  -I"C:/PROGRA~1/R/R-42~1.1/include" -DNDEBUG     -I"C:/rtools42/x86_64-w64-mingw32.static.posix/include"     -O2 -Wall  -std=gnu99 -mfpmath=sse -msse2 -mstackrealign  -c rand_lcg.c -o rand_lcg.o
+gcc -shared -s -static-libgcc -o xfun.dll tmp.def base64.o init.o rand_lcg.o -LC:/rtools42/x86_64-w64-mingw32.static.posix/lib/x64 -LC:/rtools42/x86_64-w64-mingw32.static.posix/lib -LC:/PROGRA~1/R/R-42~1.1/bin/x64 -lR
+installing to C:/Users/david/AppData/Local/R/win-library/4.2/00LOCK-xfun/00new/xfun/libs/x64
+** R
+** inst
+** byte-compile and prepare package for lazy loading
+** help
+*** installing help indices
+** building package indices
+** installing vignettes
+** testing if installed package can be loaded from temporary location
+** testing if installed package can be loaded from final location
+** testing if installed package keeps a record of temporary installation path
+* DONE (xfun)
+* installing *source* package 'tinytex' ...
+** package 'tinytex' successfully unpacked and MD5 sums checked
+** using staged installation
+** R
+** inst
+** byte-compile and prepare package for lazy loading
+** help
+*** installing help indices
+** building package indices
+** testing if installed package can be loaded from temporary location
+** testing if installed package can be loaded from final location
+** testing if installed package keeps a record of temporary installation path
+* DONE (tinytex)
+
+The downloaded source packages are in
+	'C:\Users\david\AppData\Local\Temp\RtmpoPvU1W\downloaded_packages'
+trying URL 'https://github.com/rstudio/tinytex-releases/releases/download/daily/TinyTeX-1-windows.exe'
+Content type 'application/octet-stream' length 71670928 bytes (68.4 MB)
+==================================================
+downloaded 68.4 MB
+
+
+7-Zip SFX 26.00 (x86) : Copyright (c) 1999-2026 Igor Pavlov : 2026-02-12
+
+Extracting archive: C:\Users\david\AppData\Local\Temp\RTMPOP~1\TINYTE~1.EXE
+--
+Path = C:\Users\david\AppData\Local\Temp\RTMPOP~1\TINYTE~1.EXE
+Type = 7z
+
+  0%      0% 155 - TinyTeX\texmf-dist\fonts\vf\urw35vf\helvetic                                                         0% 319 - TinyTeX\texmf-dist\tex\generic\babel\locale\ko                                                           0% 462 - TinyTeX\texmf-dist\tex\generic\babel\locale\ts                                                           0% 639 - TinyTeX\texmf-var\fonts\map\dvips\updmap                                                     0% 787 - TinyTeX\tlpkg\tlperl\lib\Devel                                           0% 854 - TinyTeX\tlpkg\tlperl\lib\Pod                                         0% 935 - TinyTeX\tlpkg\tlperl\lib\unicore\lib\CWCF                                                      0% 993 - TinyTeX\tlpkg\tlperl\lib\unicore\lib\STerm                                                       0% 1057 - TinyTeX\tlpkg\tlperl\site\lib\LWP\Authen                                                      5% 1105          17% 1105          27% 1105          29% 1105          30% 1105          31% 1105          32% 1105          37% 1105          45% 1105          47% 1105          50% 1105          51% 1105          53% 1105          58% 1105          59% 1152 - TinyTeX\texmf-dist\dvips\config\config.mirrorprint                                                               59% 1283 - TinyTeX\texmf-dist\fonts\afm\public\amsfonts\cmextra\cmex9.afm                                                                           59% 1404 - TinyTeX\texmf-dist\fonts\afm\public\lm\lmss12.afm                                                              59% 1530 - TinyTeX\texmf-dist\fonts\enc\dvips\inconsolata\i4-t1-2.enc                                                                       59% 1560 - TinyTeX\texmf-dist\fonts\enc\dvips\lm\lm-rep-plitt.enc                                                                   59% 1690 - TinyTeX\texmf-dist\fonts\opent . ic\lm\lmromandunh10-regular.otf                                                                             59% 1818 - TinyTeX\texmf-dist\fonts\source\jknappen\ec\ecdh2074.mf                                                                    59% 1949 - TinyTeX\texmf-dist\fonts\source\jknappen\ec\ecsq8.mf                                                                 59% 2083 - TinyTeX\texmf-dist\fonts\source\jknappen\ec\ecxc2488.mf                                                                    59% 2201 - TinyTeX\texmf-dist\fonts\source\jknappen\ec\tcrb.mf                                                                59% 2339 - TinyTeX\texmf-dist\fonts\source\jknappen\ec\tctt1440.mf                                                                    59% 2462 - TinyTeX\texmf-dist\fonts\source\public\amsfonts\symbols\xbcaps.mf                                                                              59% 2575 - TinyTeX\texmf-dist\fonts\source\public\cm\title.mf                                                               59% 2692 - TinyTeX\texmf-dist\fonts\source\public\tipa\tipxss9.mf                                                                   59% 2833 - TinyTeX\texmf-dist\fonts\tfm\jknappen\ec\ecbl1000.tfm                                                                  59% 2969 - TinyTeX\texmf-dist\fonts\tfm\jknappen\ec\ecsc3583.tfm                                                                  59% 3105 - TinyTeX\texmf-dist\fonts\tfm\jknappen\ec\ecvi1200.tfm                                                                  59% 3240 - TinyTeX\texmf-dist\fonts\tfm\jknappen\ec\tcsi0800.tfm                                                                  59% 3369 - TinyTeX\texmf-dist\fonts\tfm\jknappen\ec\tcvt0900.tfm                                                                  59% 3496 - TinyTeX\texmf-dist\fonts\tfm\public\amsfonts\symbols\msbm8.tfm                                                                           59% 3630 - TinyTeX\texmf-dist\fonts\tfm\public\inconsolata\ot1-zi4r-0.tfm                                                                           59% 3759 - TinyTeX\texmf-dist\fonts\tfm\public\lm\cs-lmri12.tfm                                                                 59% 3884 - TinyTeX\texmf-dist\fonts\tfm\public\lm\l7x-lmbx6.tfm                                                                 59% 4014 - TinyTeX\texmf-dist\fonts\tfm\public\lm\qx-lmsso12.tfm                                                                  59% 4146 - TinyTeX\texmf-dist\fonts\tfm\public\lm\t5-lmro8.tfm                                                                59% 4275 - TinyTeX\texmf-dist\fonts\tfm\public\lm\ts1-lmr12.tfm                                                                 59% 4412 - TinyTeX\texmf-dist\fonts\tfm\urw35vf\helvetic\uhvbc8tn.tfm                                                                       59% 4541 - TinyTeX\texmf-dist\fonts\type1\public\amsfonts\cm\cmr17.pfb                                                                        59% 4664 - TinyTeX\texmf-dist\fonts\type1\public\amsfonts\cyrillic\wncyb10.pfm                                                                                59% 4787 - TinyTeX\texmf-dist\fonts\type1\public\lm\lmbx5.pfb                                                               59% 4919 - TinyTeX\texmf-dist\fonts\type1\public\lm\lmtk10.pfb                                                                59% 5051 - TinyTeX\texmf-dist\fonts\type1\urw\times\utmbi8a.pfm                                                                 59% 5188 - TinyTeX\texmf-dist\fonts\vf\urw35vf\helvetic\uhvro8tn.vf                                                                     59% 5341 - TinyTeX\texmf-dist\tex\generic\babel\locale\alt\babel-alt.ini                                                                          59% 5466 - TinyTeX\texmf-dist\tex\generic\babel\locale\ceb\babel-ceb.ini                                                                          59% 5591 - TinyTeX\texmf-dist\tex\generic\babel\locale\es\babel-es.ini                                                                        59% 5714 - TinyTeX\texmf-dist\tex\generic\ . cale\invalid\babel-lsorbian.tex                                                                              59% 5740 - TinyTeX\texmf-dist\tex\generic\babel\locale\jmc\babel-machame.tex                                                                              59% 5862 - TinyTeX\texmf-dist\tex\generic\babel\locale\mas\babel-masai.tex                                                                            59% 5986 - TinyTeX\texmf-dist\tex\generi . \babel-europeanportuguese.tex                                                                          59% 6110 - TinyTeX\texmf-dist\tex\generic\ . ale\sr\babel-serbian-cyrl-xk.tex                                                                               59% 6231 - TinyTeX\texmf-dist\tex\generic\babel\locale\wal\babel-wal.ini                                                                          59% 6366 - TinyTeX\texmf-dist\tex\generic\ltxcmds\ltxcmds.sty                                                               59% 6508 - TinyTeX\texmf-dist\tex\latex\base\fixltx2e.sty                                                           59% 6651 - TinyTeX\texmf-dist\tex\latex\etoolbox\etoolbox.def                                                               59% 6795 - TinyTeX\texmf-dist\tex\latex\l3kernel\l3str-enc-iso88597.def                                                                         59% 6948 - TinyTeX\texmf-dist\tex\latex\psnfss\ot1put.fd                                                          59% 7100 - TinyTeX\texmf-dist\tex\luatex\lua-uni-algos\lua-uni-algos.lua                                                                          59% 7236 - TinyTeX\texmf-dist\tex\luatex\luaotfload\luaotfload-suppress.lua                                                                             59% 7382 - TinyTeX\tlpkg\TeXLive\TLPOBJ.pm                                            59% 7539 - TinyTeX\tlpkg\tlgs\Resource\CMap\ETHK-B5-V                                                       59% 7681 - TinyTeX\tlpkg\tlgs\Resource\Font\bchbi8a.afm                                                         60% 7823 - TinyTeX\tlpkg\tlgs\Resource\SubstCID\CNS1-WMode                                                            60% 7954 - TinyTeX\tlpkg\tlperl\lib\CORE\scope.h                                                  60% 8095 - TinyTeX\tlpkg\tlperl\lib\experimental.pm                                                     60% 8236 - TinyTeX\tlpkg\tlperl\lib\IO\Poll.pm                                                60% 8372 - TinyTeX\tlpkg\tlperl\lib\Pod\Simple\LinkSection.pm                                                               60% 8503 - TinyTeX\tlpkg\tlperl\lib\Test2\AsyncSubtest\Formatter.pm                                                                     60% 8625 - TinyTeX\tlpkg\tlperl\lib\Test2\Tools\AsyncSubtest.pm                                                                 60% 8752 - TinyTeX\tlpkg\tlperl\lib\Unicode\Collate\Locale\ln.pl                                                                  60% 8877 - TinyTeX\tlpkg\tlperl\lib\unicore\lib\Dt\Iso.pl                                                           60% 8999 - TinyTeX\tlpkg\tlperl\lib\unicore\lib\InPC\TopAndL2.pl                                                                  60% 9121 - TinyTeX\tlpkg\tlperl\lib\unicore\lib\Nv\20000.pl                                                             60% 9244 - TinyTeX\tlpkg\tlperl\lib\unicore\lib\Scx\Bopo.pl                                                             60% 9367 - TinyTeX\tlpkg\tlperl\lib\unicore\To\Identifi.pl                                                            60% 9481 - TinyTeX\tlpkg\tlperl\site\lib\Date\Language\Norwegian.pm                                                                     60% 9605 - TinyTeX\tlpkg\tlperl\site\lib\TAP\Parser\Result\Plan.pm                                                                    60% 9712 - TinyTeX\tlpkg\tlperl\site\lib\URI\otpauth.pm                                                         60% 9867 - TinyTeX\tlpkg\tlpobj\texlive-scripts.tlpobj                                                        64% 9893          67% 9893          72% 9893          76% 9893          81% 9893          85% 9893          88% 9893          91% 9893          97% 9893         100% 9939 - TinyTeX\bin\windows\icudt78.dll                                           100% 10016 - TinyTeX\tlpkg\tlgs\bin\gswin64c.exe                                                Everything is Ok
+3 File(s) copied
+1 File(s) copied
+Running fc-cache -v -r
+tlmgr --repository https://www.preining.info/tlgpg/ install tlgpg
+tlmgr.pl: package repository https://www.preining.info/tlgpg/ (not verified: pubkey missing)
+[1/2, ??:??/??:??] install: tlgpg.windows [1761k]
+[2/2, 00:05/00:05] install: tlgpg [1k]
+running mktexlsr ...
+done running mktexlsr.
+tlmgr.pl: package log updated: C:/Users/david/AppData/Roaming/TinyTeX/texmf-var/web2c/tlmgr.log
+tlmgr.pl: command log updated: C:/Users/david/AppData/Roaming/TinyTeX/texmf-var/web2c/tlmgr-commands.log
+tlmgr option repository "https://tlnet.yihui.org"
+tlmgr.pl: setting default package repository to https://tlnet.yihui.org
+tlmgr.pl: updating C:/Users/david/AppData/Roaming/TinyTeX/tlpkg/texlive.tlpdb
+tlmgr update --list
+tlmgr.pl: package repository https://tlnet.yihui.org (not verified: pubkey missing)
+tlmgr.pl: no updates available
+Done: 0

@@ -1,0 +1,35 @@
+pandoc 
+  to: pdf
+  output-file: io_model_documentation.pdf
+  standalone: true
+  pdf-engine: typst
+  variables:
+    graphics: true
+    tables: true
+  default-image-extension: pdf
+  toc: true
+  toc-depth: 3
+  number-sections: true
+  
+metadata
+  block-headings: true
+  title: Australian Input-Output Model
+  subtitle: 'Technical Documentation: Supply-Side Analysis of a 20% Petroleum Import Reduction'
+  author: VA Forecast Project
+  date: April 2026
+  papersize: a4
+  margin-left: 2.5cm
+  margin-right: 2.5cm
+  margin-top: 2.5cm
+  margin-bottom: 2.5cm
+  fontsize: 11pt
+  
+error: unexpected argument
+    ┌─ \\?\C:\Users\david\va_forecast\toPEDA.html:592:86
+    │
+592 │ $ mu = lr(|Delta upright("GVA")_(t o t a l)|) / upright("shock size") = frac(8 , 593, 11 , 148) approx 0.77 $
+    │                                                                                       ^^
+
+Error producing PDF.
+
+exit 1

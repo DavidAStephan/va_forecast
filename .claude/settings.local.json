@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Rscript build_io_model.R 2>&1)",
+      "Bash(Rscript build_io_model.R)",
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(Rscript --verbose build_io_model.R)",
+      "Bash(echo \"Exit: $?\")",
+      "Bash(cmd /c \"echo test\")",
+      "Bash(Rscript C:/Users/david/va_forecast/test_run.R)",
+      "Bash(Rscript C:/Users/david/va_forecast/build_io_model.R)",
+      "WebFetch(domain:www.abs.gov.au)",
+      "Bash(echo:*)",
+      "Bash(gh --version)",
+      "Bash(gh auth:*)",
+      "Bash(cmd /c \"gh --version && gh auth status\")",
+      "Bash(Rscript --vanilla \"c:/Users/david/va_forecast/build_io_model.R\")"
+    ]
+  }
+}

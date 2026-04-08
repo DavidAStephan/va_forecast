@@ -960,29 +960,75 @@ pct_dev_g[!is.finite(pct_dev_g)] <- NA
 cat(sprintf("  Ghosh reconstruction (v' G vs x): max=%.3f%%  median=%.3f%%\n",
             max(pct_dev_g, na.rm=TRUE), median(pct_dev_g, na.rm=TRUE)))
 
-# ── 11c. Oil import supply shock ─────────────────────────────────
-cat("\n  Running oil import supply shock (80% of normal supply)...\n")
+# ── 11c. Refined petroleum import supply shock ───────────────────
+# Scenario: 20% reduction in refined petroleum imports to Australia.
+#
+# Australia imports the majority of its refined petroleum (diesel, jet fuel,
+# petrol) as finished products — not just crude for domestic refining.
+# These imports flow to EVERY oil-using industry, not just the petroleum
+# manufacturing sector.
+#
+# Approach: use the imported intermediate matrix Z_m = Z_total - Z_d.
+# Z_m[i, j] = imports of product i used by industry j as an intermediate input.
+# The "Petroleum and coal product manufacturing" row of Z_m captures imported
+# refined petroleum (diesel, jet fuel, petrol) consumed by each industry.
+# This correctly distributes the shock across Road Transport, Air Transport,
+# Mining, Agriculture etc., weighted by their actual import consumption.
 
-# Identify petroleum-related sectors
-oil_idx <- grep("oil and gas|petroleum and coal", industry_names,
-                ignore.case = TRUE)
-cat("  Shocked sectors:\n")
-for (i in oil_idx)
-  cat(sprintf("    [%d] %s\n", i, industry_names[i]))
+shock_reduction <- 0.20   # 20% reduction in refined petroleum imports
 
-# The supply restriction hits the IMPORT component of primary inputs for these sectors.
-# Competing imports = imported goods that substitute for domestic output (crude oil,
-# refined petroleum products). A constraint to 80% of normal levels reduces these.
-imp_compet_shocked <- imp_compet
-imp_compet_shocked[oil_idx] <- imp_compet[oil_idx] * 0.80
+# ── Build imported intermediate matrix ───────────────────────────
+Z_m <- Z_total - Z_d
+Z_m[is.na(Z_m)] <- 0
+Z_m[Z_m < 0]    <- 0   # clamp numerical noise from matrix subtraction
 
-imp_comp_shocked   <- imp_comp
-imp_comp_shocked[oil_idx] <- imp_comp[oil_idx] * 0.80
+# ── Identify petroleum product row(s) ────────────────────────────
+# "Petroleum and coal product manufacturing" row = refined petroleum products
+# (diesel, jet fuel, petrol, LPG, etc.) flowing as imported intermediates.
+petrol_row <- grep("petroleum and coal product|oil and gas extraction", industry_names, ignore.case = TRUE)
+cat(sprintf("\n  Petroleum product row(s) matched: %s\n",
+            paste(industry_names[petrol_row], collapse = ", ")))
 
-primary_shocked <- CoE + GOS + taxes_sub + imp_comp_shocked + imp_compet_shocked
-primary_shocked[is.na(primary_shocked)] <- 0
+# Each industry's use of IMPORTED refined petroleum as an intermediate input
+petrol_import_vec <- colSums(Z_m[petrol_row, , drop = FALSE])
+names(petrol_import_vec) <- industry_codes
 
-# Forward propagate through supply chain
+total_petrol_import <- sum(petrol_import_vec, na.rm = TRUE)
+total_imp_compet    <- sum(imp_compet, na.rm = TRUE)
+
+cat(sprintf("  Total imported refined petroleum (Z_m row sum): $%.0f m\n",
+            total_petrol_import))
+cat(sprintf("  As share of total competing imports:            %.1f%%\n",
+            total_petrol_import / total_imp_compet * 100))
+
+# ── Diagnostic: petroleum import exposure by industry ────────────
+cat(sprintf("\n  [Diagnostic] Top 20 industries by imported refined petroleum use ($m):\n"))
+cat(sprintf("    %-50s %10s %8s\n", "Industry", "Petrol imp", "% of total"))
+top_petrol <- order(petrol_import_vec, decreasing = TRUE)[1:min(20, length(petrol_import_vec))]
+for (i in top_petrol) {
+  if (petrol_import_vec[i] < 1) break
+  cat(sprintf("    %-50s %10.0f %7.1f%%\n",
+              substr(industry_names[i], 1, 50),
+              petrol_import_vec[i],
+              petrol_import_vec[i] / total_petrol_import * 100))
+}
+
+# ── Apply shock ──────────────────────────────────────────────────
+# Reduce each industry's primary inputs by its imported petroleum exposure × shock.
+# This correctly spreads the shock across all petroleum-using industries.
+cat(sprintf("\n  Running refined petroleum import shock (%.0f%% reduction)...\n",
+            shock_reduction * 100))
+
+delta_primary   <- shock_reduction * petrol_import_vec
+delta_primary[is.na(delta_primary)] <- 0
+primary_shocked <- primary_inputs - delta_primary
+primary_shocked[primary_shocked < 0] <- 0
+
+imp_shock_size <- sum(delta_primary, na.rm = TRUE)
+cat(sprintf("  Import shock size: $%.0f m (%.1f%% of total competing imports)\n",
+            imp_shock_size, imp_shock_size / total_imp_compet * 100))
+
+# Forward propagate through supply chain via Ghosh inverse
 x_base_g    <- as.numeric(primary_inputs %*% G)
 x_shocked_g <- as.numeric(primary_shocked %*% G)
 
@@ -991,54 +1037,120 @@ delta_gva <- v * delta_x
 
 # ── 11d. Results ─────────────────────────────────────────────────
 shock_df <- data.frame(
-  industry_code = industry_codes,
-  industry_name = industry_names,
-  x_base        = round(x_base_g),
-  x_shocked     = round(x_shocked_g),
-  delta_x       = round(delta_x),
-  gva_base      = round(v * x_base_g),
-  gva_shocked   = round(v * x_shocked_g),
-  delta_gva     = round(delta_gva),
-  delta_gva_pct = ifelse(v * x_base_g != 0,
-                         delta_gva / (v * x_base_g) * 100, NA_real_),
+  industry_code      = industry_codes,
+  industry_name      = industry_names,
+  petrol_import_exp  = round(petrol_import_vec),
+  x_base             = round(x_base_g),
+  x_shocked          = round(x_shocked_g),
+  delta_x            = round(delta_x),
+  gva_base           = round(v * x_base_g),
+  gva_shocked        = round(v * x_shocked_g),
+  delta_gva          = round(delta_gva),
+  delta_gva_pct      = ifelse(v * x_base_g != 0,
+                              delta_gva / (v * x_base_g) * 100, NA_real_),
   stringsAsFactors = FALSE
 )
 shock_df <- shock_df[order(shock_df$delta_gva), ]
 
 total_gva_loss <- sum(shock_df$delta_gva, na.rm = TRUE)
-imp_shock_size <- sum(imp_compet[oil_idx] + imp_comp[oil_idx], na.rm = TRUE) * 0.20
-cat(sprintf("\n  Import shock size:       $%.0f m\n", imp_shock_size))
-cat(sprintf("  Total GVA impact:        $%.0f m\n", total_gva_loss))
-cat(sprintf("  As %% of total GVA:      %.2f%%\n",
+cat(sprintf("  Total GVA impact:  $%.0f m\n", total_gva_loss))
+cat(sprintf("  As %% of total GVA: %.2f%%\n",
             total_gva_loss / sum(v * x_base_g, na.rm = TRUE) * 100))
 
 cat(sprintf("\n  %-48s %10s %10s %8s\n",
             "Industry", "Base GVA", "Δ GVA", "% chg"))
 cat(sprintf("  %s\n", strrep("-", 80)))
 
-# Print directly affected then top 15 most-affected downstream
-direct   <- shock_df[shock_df$industry_code %in%
-                       industry_codes[oil_idx], ]
-indirect <- shock_df[!shock_df$industry_code %in%
-                       industry_codes[oil_idx], ]
-
-cat("  [Direct]\n")
-for (i in seq_len(nrow(direct)))
+# Most-affected industries (all with delta_gva < 0)
+affected <- shock_df[shock_df$delta_gva < 0, ]
+cat(sprintf("  [Top 20 most affected]\n"))
+for (i in 1:min(20, nrow(affected)))
   cat(sprintf("  %-48s %10.0f %10.0f %7.2f%%\n",
-              substr(direct$industry_name[i], 1, 48),
-              direct$gva_base[i], direct$delta_gva[i],
-              direct$delta_gva_pct[i]))
+              substr(affected$industry_name[i], 1, 48),
+              affected$gva_base[i], affected$delta_gva[i],
+              affected$delta_gva_pct[i]))
 
-cat("  [Top 15 downstream]\n")
-for (i in 1:min(15, nrow(indirect)))
-  cat(sprintf("  %-48s %10.0f %10.0f %7.2f%%\n",
-              substr(indirect$industry_name[i], 1, 48),
-              indirect$gva_base[i], indirect$delta_gva[i],
-              indirect$delta_gva_pct[i]))
+# ── 11e. Final use decomposition from Ghosh output changes ───────
+# Each sector's gross output change is allocated to final demand components
+# proportionally: delta_fd_k[i] = delta_x[i] * (fd_k[i] / x[i])
+# where fd_k[i] / x[i] is the share of sector i's output flowing to category k.
+cat("\n  Decomposing output changes into final demand components...\n")
 
-# ── 11e. Save Ghosh outputs ───────────────────────────────────────
+x_safe_fd <- x; x_safe_fd[x_safe_fd <= 0] <- NA
+names(x_safe_fd) <- industry_codes
+
+delta_fd_C  <- delta_x * (fd_C  / x_safe_fd)
+delta_fd_G  <- delta_x * (fd_G  / x_safe_fd)
+delta_fd_I  <- delta_x * (fd_I  / x_safe_fd)
+delta_fd_dI <- delta_x * (fd_dI / x_safe_fd)
+delta_fd_X  <- delta_x * (fd_X  / x_safe_fd)
+
+delta_fd_C[is.na(delta_fd_C)]   <- 0
+delta_fd_G[is.na(delta_fd_G)]   <- 0
+delta_fd_I[is.na(delta_fd_I)]   <- 0
+delta_fd_dI[is.na(delta_fd_dI)] <- 0
+delta_fd_X[is.na(delta_fd_X)]   <- 0
+
+# Direct import shock: the 20% petroleum cut is a reduction in M (positive = less imports)
+delta_M_direct <- imp_shock_size
+
+total_delta_C  <- sum(delta_fd_C,  na.rm = TRUE)
+total_delta_G  <- sum(delta_fd_G,  na.rm = TRUE)
+total_delta_I  <- sum(delta_fd_I,  na.rm = TRUE)
+total_delta_dI <- sum(delta_fd_dI, na.rm = TRUE)
+total_delta_X  <- sum(delta_fd_X,  na.rm = TRUE)
+
+cat(sprintf("\n  Final use changes implied by Ghosh output shock ($m):\n"))
+cat(sprintf("    dC  (Household consumption):  %+10.0f\n", total_delta_C))
+cat(sprintf("    dG  (Government consumption): %+10.0f\n", total_delta_G))
+cat(sprintf("    dI  (Gross fixed capital):    %+10.0f\n", total_delta_I))
+cat(sprintf("    ddI (Inventories):            %+10.0f\n", total_delta_dI))
+cat(sprintf("    dX  (Exports):                %+10.0f\n", total_delta_X))
+cat(sprintf("    dM  (Import shock, source):   %+10.0f  [direct petroleum cut]\n",
+            -delta_M_direct))
+
+# Implied expenditure-side ΔGDP: ΔC+ΔG+ΔI+ΔdI+ΔX - (-ΔM) = sum + delta_M_direct
+# (imports fell, so ΔM is negative in GDP identity → adds back)
+implied_delta_gdp_fd <- total_delta_C + total_delta_G + total_delta_I +
+                        total_delta_dI + total_delta_X + delta_M_direct
+cat(sprintf("\n  Implied dGDP (C+G+I+dI+X-M):  %+10.0f $m\n", implied_delta_gdp_fd))
+cat(sprintf("  GVA-side dGDP:                 %+10.0f $m\n", total_gva_loss))
+cat(sprintf("  Discrepancy (FD vs GVA side):  %+10.0f $m\n",
+            implied_delta_gdp_fd - total_gva_loss))
+
+# Append sector-level FD columns to shock_df (match by industry_code after sort)
+shock_df$delta_fd_C  <- round(delta_fd_C[shock_df$industry_code])
+shock_df$delta_fd_G  <- round(delta_fd_G[shock_df$industry_code])
+shock_df$delta_fd_I  <- round(delta_fd_I[shock_df$industry_code])
+shock_df$delta_fd_dI <- round(delta_fd_dI[shock_df$industry_code])
+shock_df$delta_fd_X  <- round(delta_fd_X[shock_df$industry_code])
+
+# Macro model handoff: economy-wide aggregate shocks by expenditure component
+fd_macro_shock <- data.frame(
+  component   = c("C",  "G",  "I",  "dI", "X",  "M"),
+  description = c("Household consumption", "Government consumption",
+                  "Gross fixed capital formation", "Change in inventories",
+                  "Exports", "Imports (direct petroleum cut)"),
+  delta_m     = round(c(total_delta_C, total_delta_G, total_delta_I,
+                         total_delta_dI, total_delta_X, -delta_M_direct)),
+  stringsAsFactors = FALSE
+)
+
+cat(sprintf("\n  Macro model handoff — expenditure shocks ($m):\n"))
+cat(sprintf("    %-6s %-36s %12s\n", "Comp.", "Description", "Delta ($m)"))
+cat(sprintf("    %s\n", strrep("-", 58)))
+for (i in seq_len(nrow(fd_macro_shock)))
+  cat(sprintf("    %-6s %-36s %+12.0f\n",
+              fd_macro_shock$component[i],
+              fd_macro_shock$description[i],
+              fd_macro_shock$delta_m[i]))
+
+# ── 11f. Save Ghosh outputs ───────────────────────────────────────
 write.csv(shock_df, "outputs/oil_shock_ghosh.csv", row.names = FALSE)
-cat("\n  [OK] oil_shock_ghosh.csv\n")
+cat("\n  [OK] oil_shock_ghosh.csv (includes sector-level delta_fd_* columns)\n")
+
+write.csv(fd_macro_shock, "outputs/oil_shock_macro_handoff.csv", row.names = FALSE)
+cat("  [OK] oil_shock_macro_handoff.csv\n")
 
 G_df <- as.data.frame(G)
 colnames(G_df) <- industry_names; rownames(G_df) <- industry_names

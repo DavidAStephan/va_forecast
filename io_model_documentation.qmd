@@ -1,0 +1,423 @@
+---
+title: "Australian Input-Output Model"
+subtitle: "Technical Documentation: Supply-Side Analysis of a 20% Petroleum Import Reduction"
+author: "VA Forecast Project"
+date: "April 2026"
+format:
+  pdf:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    pdf-engine: typst
+    papersize: a4
+    margin-left: 2.5cm
+    margin-right: 2.5cm
+    margin-top: 2.5cm
+    margin-bottom: 2.5cm
+    fontsize: 11pt
+execute:
+  enabled: false
+---
+
+# Introduction
+
+This document describes the Australian input-output (IO) model developed for supply-side economic analysis. The model is built from the Australian Bureau of Statistics (ABS) Input-Output Tables for 2022--23 (catalogue 5209.0.55.001) and the ABS National Accounts expenditure data (5204.0).
+
+The model serves two complementary purposes:
+
+1. **Demand-side forecasting** via the Leontief inverse: given aggregate expenditure forecasts (household consumption, government spending, investment, exports), project gross value added (GVA) by industry.
+
+2. **Supply-side shock analysis** via the Ghosh inverse: given a constraint on primary inputs (such as an import disruption), project the propagated output and GVA losses across the economy.
+
+This document focuses on the second application, using a **20% reduction in Australian petroleum imports** as the worked example. The example illustrates why the Ghosh supply-push framework is the appropriate tool for this class of question, and how the model correctly traces imported refined petroleum through all petroleum-dependent industries — not just the petroleum sector alone.
+
+---
+
+# Data Sources and Structure
+
+## ABS Input-Output Tables (5209.0.55.001)
+
+The ABS releases annual supply-use and input-output tables. The 2022--23 edition covers **115 industries** using a customised ANZSIC classification. Three tables are central to this model.
+
+### Table 5 — Domestic Use Table
+
+Table 5 records the **domestic intermediate transaction matrix** $\mathbf{Z}_d$ and the primary input rows. Each cell $Z_{d,ij}$ is the dollar value of domestically produced output from industry $i$ purchased as an intermediate input by industry $j$ during 2022--23, measured in **current prices (\$m)**.
+
+The primary input rows in Table 5 record, for each industry $j$:
+
+| Row | Symbol | Description |
+|:----|:------:|:------------|
+| Compensation of employees | $w_j$ | Wages and salaries paid |
+| Gross operating surplus | $\pi_j$ | Profits and depreciation |
+| Other taxes less subsidies | $\tau_j$ | Net production taxes |
+| Complementary imports | $m^c_j$ | Imports with no domestic substitute |
+| Competing imports | $m^k_j$ | Imports substitutable with domestic output |
+| Total output | $x_j$ | Gross output of industry $j$ |
+
+The key accounting identity for each industry column is:
+
+$$\sum_{i} Z_{d,ij} + w_j + \pi_j + \tau_j + m^c_j + m^k_j = x_j$$
+
+That is, gross output equals the sum of all intermediate inputs plus all primary inputs.
+
+### Table 8 — Total Use Table
+
+Table 8 records $\mathbf{Z}_{total}$, the **total** intermediate transaction matrix including both domestic and imported intermediate flows. It has the same structure as Table 5. The difference:
+
+$$\mathbf{Z}_m = \mathbf{Z}_{total} - \mathbf{Z}_d$$
+
+gives the **imported intermediate matrix**, where $Z_{m,ij}$ is the value of **imported** product $i$ used by industry $j$ as an intermediate input. This matrix is central to the petroleum import shock analysis in Section 5.
+
+### Table 2 — Supply and Use (Final Demand)
+
+Table 2 provides the **final demand** vectors by product: household consumption ($C$), government ($G$), gross fixed capital formation ($I$), changes in inventories ($\Delta I$), exports ($X$), and imports ($M$). These are used to construct composition vectors for the Leontief forecasting function and to validate the model against published national accounts.
+
+## ABS National Accounts (5204.0)
+
+The 5204.0 expenditure data provides 2022--23 aggregate expenditure aggregates for model validation.
+
+| Component | \$m (current prices) |
+|:----------|---------------------:|
+| Household consumption (C) | 1,292,455 |
+| Government (G) | 547,236 |
+| Gross fixed capital formation (I) | 598,061 |
+| Inventory change (ΔI) | 17,475 |
+| Exports (X) | 688,074 |
+| Imports (M) | 575,789 |
+| **GDP (C+G+I+ΔI+X−M)** | **2,567,512** |
+
+: 2022--23 National Accounts Expenditure Aggregates (ABS 5204.0)
+
+---
+
+# The Leontief Demand-Side Model
+
+## Technical Coefficient Matrix
+
+The Leontief model describes how final demand drives industry output through backward supply-chain linkages. The **technical coefficient matrix** $\mathbf{A}_d$ has elements:
+
+$$a_{ij} = \frac{Z_{d,ij}}{x_j}$$
+
+where $a_{ij}$ is the value of domestically produced output from industry $i$ required per dollar of output from industry $j$. By construction, column sums satisfy $\sum_i a_{ij} < 1$ for all $j$ (since primary inputs also contribute to output), which guarantees the Leontief inverse exists. The model verifies this condition for all 115 industries.
+
+## The Leontief Inverse
+
+From $\mathbf{A}_d$, the **Leontief inverse** is:
+
+$$\mathbf{L}_d = (\mathbf{I} - \mathbf{A}_d)^{-1}$$
+
+The $(i,j)$ element of $\mathbf{L}_d$ gives the **total** output required from industry $i$ — direct and indirect — per dollar of final demand for industry $j$'s output. Diagonal elements $L_{d,jj} \geq 1$ measure the total output multiplier for each industry. Given a final demand vector $\mathbf{f}$, gross output by industry is:
+
+$$\hat{\mathbf{x}} = \mathbf{L}_d \, \mathbf{f}$$
+
+## Domestic Content Adjustment
+
+A critical modelling step is to strip the import content from each final demand category before applying the Leontief multiplier. If household consumption of product $i$ totals \$100m but 40% is imported, only \$60m generates domestic supply-chain activity. The model computes **domestic content ratios** for each product:
+
+$$s_i = \frac{x_i}{\text{total supply}_i}$$
+
+where total supply is Australian production plus all imports (from Table 2). The adjusted final demand is then $f_i = f_i^{\text{gross}} \times s_i$, preventing systematic over-estimation of domestic output for import-intensive products.
+
+## GVA Forecasting
+
+Industry gross value added is recovered from the output forecast using the **value-added coefficient** $v_j = (w_j + \pi_j + \tau_j)/x_j$, so that $\widehat{\text{GVA}}_j = v_j \cdot \hat{x}_j$.
+
+## Why Leontief Is Not Suited to Oil Import Shocks
+
+The Leontief model is fundamentally **demand-pull**: it traces the supply-chain consequences of changes in *final demand*. A reduction in petroleum imports is a *supply-side* constraint — it limits what the economy can *produce*, not what consumers want to *buy*. There is no direct, theoretically coherent way to express a supply constraint as a final demand change in the Leontief framework without additional assumptions about which demand components fall and by how much. The Ghosh model is the appropriate tool.
+
+---
+
+# The Ghosh Supply-Side Model
+
+## Motivation
+
+The Ghosh (1958) model is the supply-side dual of the Leontief model. Where Leontief asks "given demand, what output is needed?", Ghosh asks "given primary inputs, what output can be produced?" This makes it the natural framework for analysing supply disruptions: import embargoes, natural resource constraints, energy shocks.
+
+## Allocation Coefficient Matrix
+
+The Ghosh model begins with the **allocation coefficient matrix** $\mathbf{B}$, the row-normalised counterpart to the column-normalised $\mathbf{A}_d$:
+
+$$b_{ij} = \frac{Z_{d,ij}}{x_i}$$
+
+Element $b_{ij}$ is the share of industry $i$'s total output that goes to industry $j$ as an intermediate input. Row sums satisfy $\sum_j b_{ij} < 1$ (the remainder goes to final demand), guaranteeing the Ghosh inverse exists. In the 2022--23 model, row sums range from 0.000 to 0.968 with a mean of 0.477, meaning industries supply approximately 48% of their output to other industries as intermediate inputs.
+
+## The Ghosh Inverse
+
+The **Ghosh inverse** is:
+
+$$\mathbf{G} = (\mathbf{I} - \mathbf{B})^{-1}$$
+
+The $(i,j)$ element of $\mathbf{G}$ gives the total output increase in industry $j$ generated by a one-dollar increase in primary inputs to industry $i$. Reading along *rows* of $\mathbf{G}$ gives the **forward linkages** — how a supply constraint in industry $i$ propagates downstream to all industries that depend on $i$'s output. Diagonal elements range from 1.00 to 1.70 in the 2022--23 model.
+
+## Primary Inputs and Validation
+
+In the Ghosh framework, gross output is determined by the primary inputs vector $\mathbf{v}'$ (value added plus imports):
+
+$$v_j = w_j + \pi_j + \tau_j + m^c_j + m^k_j \qquad \Rightarrow \qquad \hat{\mathbf{x}}' = \mathbf{v}' \, \mathbf{G}$$
+
+The model validates this reconstruction against the known output vector $\mathbf{x}$. In the 2022--23 calibration the median reconstruction error is 0.9%, confirming internal consistency.
+
+---
+
+# Petroleum Import Shock: Methodology
+
+## Australia's Petroleum Import Structure
+
+Australia is heavily dependent on **imported refined petroleum products**. The last major domestic refinery (Altona, Victoria) closed in 2021. The country therefore imports:
+
+- **Refined diesel** — used by road freight, mining, agriculture, and rail
+- **Jet fuel (kerosene)** — used by aviation
+- **Automotive petrol** — used by light vehicles
+- **Fuel oil and LPG** — used by shipping and industrial processes
+
+These products flow to *every* petroleum-using industry in the economy, not just the petroleum manufacturing sector.
+
+## The Imported Intermediate Matrix $\mathbf{Z}_m$
+
+To correctly distribute the shock across all petroleum-using industries, the model uses:
+
+$$\mathbf{Z}_m = \mathbf{Z}_{total} - \mathbf{Z}_d$$
+
+where $Z_{m,ij}$ is the value of **imported** product $i$ consumed as an intermediate input by industry $j$. The rows of $\mathbf{Z}_m$ corresponding to *Oil and gas extraction* and *Petroleum and coal product manufacturing* together capture both crude oil imports and refined petroleum product imports. Summing these rows gives a vector of **petroleum import exposure by industry**:
+
+$$p_j = \sum_{i \in \{\text{crude, refined}\}} Z_{m,ij}$$
+
+This correctly captures that Road Transport, Air Transport, Mining, and Agriculture all directly import fuel products, rather than simply purchasing from the domestic petroleum sector.
+
+## Why Not Shock the Petroleum Sector Alone?
+
+A naive implementation might apply the 20% reduction only to the competing imports primary input row ($m^k_j$) of the oil and gas and petroleum manufacturing sectors. This has two critical flaws:
+
+**1. It misrepresents the import channel.** The $m^k_j$ entry aggregates all competing imports regardless of product type — crude oil, steel, electronics, and fuel are lumped together. Applying the shock here conflates petroleum imports with all other import types.
+
+**2. It dramatically understates the shock.** Shocking only the two petroleum sector rows yields a \$2,662m import shock and −\$1,807m GVA impact (−0.08% of GVA). The correct $\mathbf{Z}_m$-based approach yields a \$11,148m shock and −\$8,593m GVA impact (−0.36%) — **four times larger**.
+
+## Distribution of Petroleum Import Exposure
+
+The total imported petroleum intermediate flow in 2022--23 (crude + refined) is **\$55,739m**, representing 19% of all economy-wide competing imports. Its distribution across industries reveals the economic reality of Australia's petroleum dependence: transport and resource extraction are the dominant importers.
+
+| Industry | Import exp (\$m) | Share |
+|:---------|---------------:|------:|
+| Petroleum and coal product manufacturing | 9,639 | 17.3% |
+| Road transport | 7,579 | 13.6% |
+| Air and space transport | 6,275 | 11.3% |
+| Coal mining | 4,085 | 7.3% |
+| Iron ore mining | 3,819 | 6.9% |
+| Construction services | 2,693 | 4.8% |
+| Sheep, grains, beef and dairy cattle | 1,686 | 3.0% |
+| Non-ferrous metal ore mining | 1,665 | 3.0% |
+| Residential building construction | 1,283 | 2.3% |
+| Other agriculture | 1,239 | 2.2% |
+| Heavy and civil engineering construction | 1,102 | 2.0% |
+| Telecommunication services | 856 | 1.5% |
+| Forestry and logging | 817 | 1.5% |
+| Wholesale trade | 733 | 1.3% |
+| Postal and courier pick-up and delivery services | 727 | 1.3% |
+| Water supply, sewerage and drainage services | 661 | 1.2% |
+| Professional, scientific and technical services | 613 | 1.1% |
+| Rail transport | 599 | 1.1% |
+| Non-residential building construction | 525 | 0.9% |
+| Basic non-ferrous metal manufacturing | 525 | 0.9% |
+| Basic chemical manufacturing | 497 | 0.9% |
+| Oil and gas extraction | 489 | 0.9% |
+| Defence | 489 | 0.9% |
+| Water, pipeline and other transport | 471 | 0.8% |
+| Electricity generation | 421 | 0.8% |
+| Waste collection, treatment and disposal services | 413 | 0.7% |
+| Retail trade | 407 | 0.7% |
+| Transport support services and storage | 398 | 0.7% |
+| Non-metallic mineral mining | 287 | 0.5% |
+| Exploration and mining support services | 250 | 0.4% |
+| Aquaculture | 226 | 0.4% |
+| Fishing, hunting and trapping | 216 | 0.4% |
+| Public order and safety | 207 | 0.4% |
+
+: Imported petroleum exposure by industry ($\mathbf{Z}_m$ petroleum rows, 2022--23)
+
+## Applying the Shock
+
+The shock reduces each industry's primary inputs by its petroleum import exposure scaled by the reduction rate $\sigma = 0.20$:
+
+$$\Delta v_j = \sigma \cdot p_j \qquad \Rightarrow \qquad v_j^* = v_j - \Delta v_j, \quad v_j^* \geq 0$$
+
+The Ghosh inverse propagates the shock forward through the supply chain:
+
+$$\hat{\mathbf{x}}^* = \mathbf{v}^{*\prime} \, \mathbf{G} \qquad \Rightarrow \qquad \Delta \text{GVA}_j = v_j \cdot (\hat{x}^*_j - \hat{x}_j)$$
+
+---
+
+# Results: 20% Petroleum Import Reduction
+
+## Headline Figures
+
+| Metric | Value |
+|:-------|------:|
+| Total petroleum import exposure ($\mathbf{Z}_m$ row sum) | \$55,739m |
+| Shock size (20% reduction) | \$11,148m |
+| Shock as % of total competing imports | 3.8% |
+| **Total GVA loss** | **−\$8,593m** |
+| **GVA loss as % of total GVA** | **−0.36%** |
+
+: Headline Impact — 20% Petroleum Import Reduction (crude + refined)
+
+For comparison, the naive sector-only approach yields a \$2,662m shock and −\$1,807m GVA loss: a four-fold underestimate.
+
+## Industry-Level Results
+
+| Industry | Base GVA (\$m) | Δ GVA (\$m) | % change |
+|:---------|-------------:|-----------:|---------:|
+| Road transport | 32,995 | -785 | -2.38% |
+| Coal mining | 102,053 | -746 | -0.73% |
+| Iron ore mining | 99,039 | -722 | -0.73% |
+| Air and space transport | 11,080 | -471 | -4.25% |
+| Petroleum and coal product manufacturing | 4,447 | -465 | -10.46% |
+| Construction services | 93,987 | -457 | -0.49% |
+| Wholesale trade | 98,694 | -293 | -0.30% |
+| Sheep, grains, beef and dairy cattle | 30,833 | -246 | -0.80% |
+| Professional, scientific and technical services | 137,082 | -233 | -0.17% |
+| Retail trade | 105,913 | -224 | -0.21% |
+| Heavy and civil engineering construction | 37,724 | -192 | -0.51% |
+| Other agriculture | 18,923 | -181 | -0.96% |
+| Transport support services and storage | 42,800 | -166 | -0.39% |
+| Oil and gas extraction | 100,577 | -147 | -0.15% |
+| Non-ferrous metal ore mining | 18,105 | -147 | -0.81% |
+| Residential building construction | 23,798 | -142 | -0.60% |
+| Public administration and regulatory services | 75,949 | -120 | -0.16% |
+| Health care services | 100,086 | -114 | -0.11% |
+| Telecommunication services | 22,193 | -112 | -0.50% |
+| Defence | 23,997 | -100 | -0.42% |
+| Forestry and logging | 2,233 | -98 | -4.40% |
+| Food and beverage services | 44,904 | -98 | -0.22% |
+| Water supply, sewerage and drainage services | 14,923 | -96 | -0.64% |
+| Residential care and social assistance services | 91,003 | -93 | -0.10% |
+| Auxiliary finance and insurance services | 38,627 | -90 | -0.23% |
+| Rail transport | 9,375 | -87 | -0.93% |
+| Finance | 116,573 | -87 | -0.07% |
+| Postal and courier pick-up and delivery services | 6,975 | -81 | -1.17% |
+| Water, pipeline and other transport | 5,312 | -75 | -1.41% |
+| Non-metallic mineral mining | 17,863 | -73 | -0.41% |
+| Non-residential building construction | 14,613 | -72 | -0.50% |
+| Public order and safety | 25,515 | -57 | -0.22% |
+| Primary and secondary education services | 64,492 | -56 | -0.09% |
+
+: Industry GVA impacts — 20% petroleum import reduction (industries losing >\$50m)
+
+## Interpretation of Key Results
+
+**Road transport (−\$785m, −2.4%)** is the single largest absolute loser. Diesel is the dominant operating input for freight and logistics, and there is no short-run substitute for liquid fuel in heavy road transport. A 20% fuel import cut would mean sharply higher freight costs and supply chain disruptions throughout the economy.
+
+**Air and space transport (−\$471m, −4.2%)** suffers the largest *proportional* GVA loss among large sectors because jet fuel accounts for a very high share of airline operating costs and there is effectively no short-run substitute. Aviation would face both direct cost pressure and reduced demand from higher airfares.
+
+**Petroleum and coal product manufacturing (−\$465m, −10.5%)** is hit hard proportionally because this sector both directly imports crude oil for domestic refining *and* uses imported refined products as feedstocks. A 20% import cut strikes at both its upstream supply and its refinery throughput.
+
+**Mining sectors** (coal −\$746m, iron ore −\$722m, non-ferrous metals −\$147m) take large absolute losses because open-cut and underground mining are diesel-intensive operations. Australian mining is geographically remote from domestic fuel supply infrastructure, making it particularly exposed to import disruptions.
+
+**Agriculture (−\$228m, −0.8%)** is affected through tractor, harvester, and irrigation pump fuel. A sustained import disruption would threaten planting and harvest cycles, with food production consequences extending well beyond the GVA figures.
+
+**Forestry and logging (−\$98m, −4.4%)** appears small in absolute terms but is proportionally one of the most affected sectors, reflecting its high diesel intensity relative to its GVA base.
+
+## The Supply-Chain Multiplier
+
+The Ghosh forward-linkage multiplier is:
+
+$$\mu = \frac{|\Delta \mathrm{GVA}_{total}|}{\mathrm{shock\ size}} = \frac{8593}{11148} \approx 0.77$$
+
+Each dollar of petroleum import reduction generates approximately \$0.77 in lost GVA. This reflects that petroleum is one of many inputs to production, and that not all output loss translates one-for-one to value-added loss (some of the output reduction comes from reduced intermediate consumption rather than primary factor income).
+
+---
+
+# Linking to the Expenditure-Side Model: Final Demand Decomposition
+
+## Motivation
+
+The Ghosh model produces output and GVA changes at the industry level. To use these results as inputs to a macroeconomic expenditure model — which is organised around $C + I + G + X - M$ — the industry-level output changes must be allocated across the five final demand components. This section describes the methodology and the resulting aggregate shocks available for handoff to the macroeconometric model.
+
+## Methodology
+
+Within the IO framework, each industry $j$ supplies output to both intermediate users and final demand. The final demand vectors from Table 2 give the dollar value flowing from each industry to each expenditure category: $f^C_j$, $f^G_j$, $f^I_j$, $f^{\Delta I}_j$, $f^X_j$. Dividing by gross output gives the **final demand coefficient** — the share of industry $j$'s output that flows to each category:
+
+$$\phi^k_j = \frac{f^k_j}{x_j}, \qquad k \in \{C,\, G,\, I,\, \Delta I,\, X\}$$
+
+Given the Ghosh-implied change in gross output $\Delta x_j$, the implied change in final use from industry $j$ in category $k$ is:
+
+$$\Delta f^k_j = \Delta x_j \cdot \phi^k_j$$
+
+This follows directly from the Ghosh model's assumption of fixed allocation coefficients: if a sector's output contracts, the reduction is distributed across all its destinations — intermediate and final — in the same proportions as in the base year.
+
+## Import Shock
+
+The petroleum import reduction is the *source* shock: it enters the model as a reduction in primary inputs $\Delta v_j = \sigma \cdot p_j$ and propagates forward through the Ghosh inverse. This source shock is itself a direct $\Delta M$ on the expenditure side — imports fall by the shock size (\$11,148m for the 20% scenario). This is recorded separately in the macro handoff rather than derived from the $\Delta x$ decomposition, since the import reduction precedes the output propagation.
+
+## Aggregate Expenditure Shocks
+
+Summing the sector-level final demand changes gives economy-wide expenditure shocks:
+
+$$\Delta C = \sum_j \Delta f^C_j, \quad \Delta G = \sum_j \Delta f^G_j, \quad \Delta I = \sum_j \Delta f^I_j, \quad \Delta X = \sum_j \Delta f^X_j$$
+
+Together with the direct import reduction $\Delta M$ (positive, meaning imports fall), the implied expenditure-side GDP change is:
+
+$$\Delta \text{GDP}_{FD} = \Delta C + \Delta G + \Delta I + \Delta(\Delta I) + \Delta X + \Delta M$$
+
+A cross-check compares this against the GVA-side total ($\sum_j \Delta\text{GVA}_j$). Any discrepancy reflects that the proportional allocation of $\Delta x$ to final uses is an approximation — the Ghosh model itself only guarantees consistency at the output level, not at the final demand decomposition level.
+
+## Macro Model Handoff
+
+The code produces `outputs/oil_shock_macro_handoff.csv`, a six-row summary table with one row per expenditure component. This is the direct input for the macroeconometric model:
+
+| Component | Description | Role in macro model |
+|:----------|:------------|:--------------------|
+| C | Household consumption | Shock to consumption equation |
+| G | Government consumption | Shift in government spending path |
+| I | Gross fixed capital formation | Shock to investment equation |
+| ΔI | Change in inventories | Inventory adjustment path |
+| X | Exports | Shock to export volume equation |
+| M | Imports (direct petroleum cut) | Exogenous shift in import equation |
+
+: Structure of `oil_shock_macro_handoff.csv`
+
+The sector-level decomposition (`delta_fd_C` through `delta_fd_X` columns in `oil_shock_ghosh.csv`) allows further disaggregation — for example, identifying which sectors drive the consumption shortfall, or which export industries are most exposed.
+
+## Interpretation Caveat
+
+The proportional allocation assumption ($\phi^k_j$ fixed) treats each sector's reduction as spreading uniformly across its customers. In practice, producers facing a supply constraint would adjust their customer mix — for example, prioritising domestic over export markets, or intermediate over final customers. For scenario analysis purposes this is a reasonable first-order approximation, but a CGE model would endogenise this allocation decision through price adjustment.
+
+---
+
+# Model Caveats and Limitations
+
+**Fixed technology coefficients.** Both Leontief and Ghosh models assume input proportions are fixed. In practice, industries would substitute away from petroleum over time — more fuel-efficient equipment, modal shift in transport, teleconferencing replacing business travel. Results should be treated as an upper-bound estimate under rigid technology assumptions.
+
+**No price mechanism.** The model operates in quantities, not prices. A petroleum import cut would raise fuel prices, inducing demand-side conservation responses and distributional effects not captured here. A computable general equilibrium (CGE) model would be needed to account for price-clearing.
+
+**No second-round demand effects.** The Ghosh model captures supply-chain propagation but not the secondary demand effects of income losses — for example, reduced household spending following job losses in affected industries. A social accounting matrix (SAM) framework would be required for a full Keynesian multiplier analysis.
+
+**2022--23 base year.** The model is calibrated to 2022--23 data. Australia's petroleum import structure, industry composition, and supply-chain relationships will evolve over time. Results should be interpreted relative to the 2022--23 economic structure.
+
+**Ghosh as scenario tool.** There is a theoretical debate (following Oosterhaven 1988) about the price-theoretic foundations of the Ghosh supply-push model. For *scenario analysis* under unchanged technology — quantifying the potential scale of a supply disruption — its use is well-established in the applied IO literature.
+
+---
+
+# Technical Appendix: Model Summary Statistics
+
+| Item | Value |
+|:-----|------:|
+| Number of industries (n) | 115 |
+| A_d / L_d matrix dimensions | 115 × 115 |
+| B / G matrix dimensions | 115 × 115 |
+| A_d column sum check | PASS (all < 1) |
+| L_d reconstruction error (max) | < 0.001% |
+| Ghosh reconstruction error (max) | 4.6% |
+| Ghosh reconstruction error (median) | 0.9% |
+| Published total GVA (2022--23) | \$2,408,297m |
+| Implied total GVA (model) | \$2,441,794m |
+| IO table vs SNA GDP gap | −5.5% of SNA GDP |
+
+: Model Summary Statistics
+
+The 5.5% gap between the IO table GDP estimate and the SNA national accounts reflects a known vintage and coverage difference between the two ABS datasets. The IO tables are compiled from enterprise survey data and may differ from the national accounts in their treatment of unincorporated enterprises and financial intermediation services. This gap does not affect the validity of the supply shock analysis, which uses the IO table internally consistently.
+
+---
+
+*Generated from `build_io_model.R` using ABS Input-Output Tables 2022--23.*
+*Outputs: `outputs/oil_shock_ghosh.csv`, `outputs/oil_shock_macro_handoff.csv`, `outputs/ghosh_inverse.csv`, `outputs/io_model.rds`.*
