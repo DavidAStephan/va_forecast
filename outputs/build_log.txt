@@ -96,6 +96,11 @@ NULL
   GDP(market)=2680024 = sum GVA(basic) 2511352 + taxes on products 168672 (6.3%)
   [OK] gva_mapping_eviews.prg
 
+════ SECTION 9c — EMPLOYMENT & HOURS ═══════════════════════
+  [OK] employment_mapping.csv
+  Base-year: employment=15348'000  hours=23419722'000  GVA/hour $48–$634
+  [OK] employment_eviews.prg
+
 ════ SECTION 10 — SAVE OUTPUTS ═════════════════════════════
   [OK] io_model.rds
   [OK] validation_results.csv
