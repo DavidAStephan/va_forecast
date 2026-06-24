@@ -1,34 +1,37 @@
 # ============================================================
-# Leontief IO Model — ABS 2022-23
-# build_io_model.R  (revised)
+# Real Expenditure -> Real & Nominal Industry GVA
+# build_io_model.R
+#
+# Maps expenditure-side aggregates (C, G, I, dI, X) to gross value
+# added by industry, using a constant-price Leontief model built from
+# the ABS 2023-24 Input-Output tables (5209.0.55.001).
+#
+#   E by component  --(domestic final demand, Table 5)-->
+#   product final demand  --(Leontief inverse L_d)-->
+#   gross output  --(value-added ratio v)-->  GVA by industry
+#
+# Runs the pipeline twice (real and nominal inputs) for dual output,
+# and backtests modelled real GVA growth against ABS actuals (5204.0
+# GVA by industry) to derive per-division bias corrections.
 # ============================================================
 
-# ── Log output ────────────────────────────────────────────────
 dir.create("outputs", showWarnings = FALSE, recursive = TRUE)
 log_con <- file("outputs/build_log.txt", open = "wt")
-sink(log_con, split = TRUE)
-sink(log_con, type = "message", append = TRUE)
+sink(log_con, split = TRUE); sink(log_con, type = "message", append = TRUE)
 
-# ── Packages ──────────────────────────────────────────────────
-pkgs <- c("readxl", "dplyr", "stringr")
-new_pkgs <- pkgs[!pkgs %in% installed.packages()[,"Package"]]
+pkgs <- c("readxl")
+new_pkgs <- pkgs[!pkgs %in% installed.packages()[, "Package"]]
 if (length(new_pkgs) > 0)
   install.packages(new_pkgs, repos = "https://cloud.r-project.org", quiet = TRUE)
 suppressPackageStartupMessages(invisible(lapply(pkgs, library, character.only = TRUE)))
-options(scipen = 999, digits = 4)
+options(scipen = 999, digits = 6)
 
 # ── Helpers ───────────────────────────────────────────────────
 to_num <- function(x) {
-  x <- trimws(as.character(x))
-  x[x %in% c("-","–","—","")] <- "0"
+  x <- trimws(as.character(x)); x[x %in% c("-", "–", "—", "")] <- "0"
   suppressWarnings(as.numeric(x))
 }
-
-# Normalise industry codes: "101" → "0101", "11901" → "11901"
-norm_code <- function(x) {
-  x <- trimws(as.character(x))
-  ifelse(nchar(x) == 3, paste0("0", x), x)
-}
+norm_lbl <- function(s) tolower(gsub("[[:space:]]+", " ", s))  # collapse embedded newlines
 
 # ============================================================
 # SECTION 1 — DOWNLOAD
@@ -36,1133 +39,661 @@ norm_code <- function(x) {
 cat("\n════ SECTION 1 — DOWNLOAD ══════════════════════════════════\n")
 dir.create("data", showWarnings = FALSE)
 
-io_url  <- paste0("https://www.abs.gov.au/statistics/economy/national-accounts/",
-                  "australian-national-accounts-input-output-tables/2022-23/",
-                  "5209055001DO001_202223.xlsx")
-sna_url <- paste0("https://www.abs.gov.au/statistics/economy/national-accounts/",
-                  "australian-system-national-accounts/2023-24/",
-                  "5204002_Expenditure_on_GDP.xlsx")
+# IO base year (price & reference base). 2023-24 is the chain-volume reference
+# year in the current 5204.0 release, so real levels need no rebasing.
+base_fy  <- 2024L          # FY ending June 2024 = financial year 2023-24
+base_lbl <- "2023-24"
+abs_root <- "https://www.abs.gov.au/statistics/economy/national-accounts/"
+io_url   <- paste0(abs_root, "australian-national-accounts-input-output-tables/2023-24/",
+                   "5209055001DO001_202324.xlsx")
+exp_url  <- paste0(abs_root, "australian-system-national-accounts/2024-25/",
+                   "5204002_Expenditure_on_GDP.xlsx")
+gva_url  <- paste0(abs_root, "australian-system-national-accounts/2024-25/",
+                   "5204005_GVA_by_Industry.xlsx")
+bop_url  <- paste0("https://www.abs.gov.au/statistics/economy/international-trade/",
+                   "balance-payments-and-international-investment-position-australia/",
+                   "mar-2026/530206.xlsx")   # 5302.0 Table 6 Goods credits (non-monetary gold)
 
-io_file  <- "data/5209055001DO001_202223.xlsx"
-sna_file <- "data/5204002_Expenditure_on_GDP.xlsx"
+io_file  <- "data/5209055001DO001_202324.xlsx"
+exp_file <- "data/5204002_Expenditure_on_GDP.xlsx"
+gva_file <- "data/5204005_GVA_by_Industry.xlsx"
+bop_file <- "data/530206.xlsx"
 
 safe_dl <- function(url, dest) {
   if (file.exists(dest)) { cat("  [SKIP]", basename(dest), "\n"); return() }
   cat("  [DL]", url, "\n")
-  tryCatch(download.file(url, dest, mode = "wb", quiet = FALSE),
+  tryCatch(download.file(url, dest, mode = "wb", quiet = TRUE),
            error = function(e) stop("Download failed: ", e$message))
-  cat(sprintf("  [OK]  %.1f MB\n", file.info(dest)$size / 1e6))
+  cat(sprintf("  [OK]  %.2f MB\n", file.info(dest)$size / 1e6))
 }
 safe_dl(io_url,  io_file)
-safe_dl(sna_url, sna_file)
+safe_dl(exp_url, exp_file)
+safe_dl(gva_url, gva_file)
+safe_dl(bop_url, bop_file)
 
 # ============================================================
-# SECTION 2 — INSPECT (condensed)
+# SECTION 2 — PARSE IO TABLES (Table 5 domestic, Table 2 total)
 # ============================================================
-cat("\n════ SECTION 2 — SHEET INSPECTION ══════════════════════════\n")
+cat("\n════ SECTION 2 — PARSE IO TABLES ══════════════════════════\n")
 
-io_sheets  <- excel_sheets(io_file)
-sna_sheets <- excel_sheets(sna_file)
-
-cat("IO sheets:", paste(io_sheets, collapse = " | "), "\n")
-cat("SNA sheets:", paste(sna_sheets, collapse = " | "), "\n")
-
-# Print first 6 rows of key IO sheets only (Table 2, 5, 8)
-for (sh in c("Table 2", "Table 5", "Table 8")) {
-  if (!sh %in% io_sheets) next
-  cat(sprintf("\n── %s (first 6 rows, first 10 cols) ──\n", sh))
-  tmp <- tryCatch(
-    read_excel(io_file, sheet = sh, col_names = FALSE,
-               n_max = 6, col_types = "text", .name_repair = "minimal"),
-    error = function(e) NULL)
-  if (!is.null(tmp)) print(as.data.frame(tmp[, 1:min(10, ncol(tmp))]))
-}
-
-cat("\n── SNA Data1 (first 12 rows, cols 1-6) ──\n")
-tmp <- tryCatch(
-  read_excel(sna_file, sheet = "Data1", col_names = FALSE,
-             n_max = 12, col_types = "text", .name_repair = "minimal"),
-  error = function(e) NULL)
-if (!is.null(tmp)) print(as.data.frame(tmp[, 1:min(6, ncol(tmp))]))
-
-# ============================================================
-# SECTION 3 — PARSE IO TABLES
-# ============================================================
-cat("\n════ SECTION 3 — PARSING IO TABLES ════════════════════════\n")
-
-# ── 3a. Core parser ──────────────────────────────────────────
-# ABS symmetric IO tables (Tables 5, 8) and use table (Table 2) share:
-#   Row 1:  blank / metadata
-#   Row 2:  blank col1 | "USE"/"SUPPLY" col2 | col codes (0101...) col3+
-#   Row 3:  blank col1 | table title col2 | col names col3+
-#   Row 4:  "FROM INDUSTRY"/"INDUSTRY" col1 | NA col2+ (separator row)
-#   Row 5+: data rows (col1=row code, col2=row name, col3+=values)
-
+# ABS symmetric IO sheets: industry rows (3-5 digit numeric code in col1),
+# 2 label cols, ~115 industry value cols, then final-demand / primary-input
+# blocks. Parser returns the intermediate matrix Z, the primary-input rows PI,
+# the raw matrix (for final-demand column extraction) and index metadata.
 parse_abs_io_sheet <- function(filepath, sheet, label = sheet) {
-  cat(sprintf("\n  Parsing '%s'...\n", label))
-  raw <- read_excel(filepath, sheet = sheet, col_names = FALSE,
-                    col_types = "text", .name_repair = "minimal")
-  mat <- as.matrix(raw)
-  nr  <- nrow(mat); nc <- ncol(mat)
-  cat(sprintf("  Dimensions: %d × %d\n", nr, nc))
+  cat(sprintf("  Parsing '%s'...\n", label))
+  mat <- as.matrix(read_excel(filepath, sheet = sheet, col_names = FALSE,
+                              col_types = "text", .name_repair = "minimal"))
+  col1 <- trimws(as.character(mat[, 1])); col2 <- trimws(as.character(mat[, 2]))
+  is_ind_row <- grepl("^[0-9]{3,5}$", col1); data_start <- min(which(is_ind_row))
 
-  col1 <- trimws(as.character(mat[, 1]))
-  col2 <- trimws(as.character(mat[, 2]))
-
-  is_ind_row  <- grepl("^[0-9]{3,5}$", col1)
-  data_start  <- min(which(is_ind_row))
-  cat(sprintf("  Data starts at row %d, %d industry rows\n", data_start, sum(is_ind_row)))
-
-  # Column header row
-  col_header_row <- NA_integer_; best_count <- 0L
+  col_header_row <- NA_integer_; best <- 0L
   for (i in seq_len(data_start - 1)) {
-    n <- sum(grepl("^0?[0-9]{3,5}$", trimws(as.character(mat[i, -(1:2)]))), na.rm = TRUE)
-    if (n > best_count) { best_count <- n; col_header_row <- i }
+    nn <- sum(grepl("^0?[0-9]{3,5}$", trimws(as.character(mat[i, -(1:2)]))), na.rm = TRUE)
+    if (nn > best) { best <- nn; col_header_row <- i }
   }
-  cat(sprintf("  Column header row: %d\n", col_header_row))
-  col_codes <- trimws(as.character(mat[col_header_row, ]))
+  cc <- trimws(as.character(mat[col_header_row, ]))
+  is_ind_col <- grepl("^0?[0-9]{3,4}$|^[0-9]{5}$", cc); is_ind_col[1:2] <- FALSE
+  ind_col_idx <- which(is_ind_col)
 
-  # Industry vs extra columns
-  is_ind_col            <- grepl("^0?[0-9]{3,4}$|^[0-9]{5}$", col_codes)
-  is_ind_col[seq_len(2)] <- FALSE
-  ind_col_idx   <- which(is_ind_col)
-  extra_col_idx <- which(!is_ind_col & !is.na(col_codes) & col_codes != "" &
-                            col_codes != "NA" & seq_along(col_codes) > 2)
+  all_rows <- seq(data_start, nrow(mat)); ind_mask <- is_ind_row[all_rows]
+  ind_row_idx <- all_rows[ind_mask]
+  ind_codes <- col1[ind_row_idx]; ind_names <- col2[ind_row_idx]; n_ind <- length(ind_row_idx)
 
-  cat(sprintf("  Industry cols: %d (cols %d–%d)\n",
-              length(ind_col_idx), min(ind_col_idx), max(ind_col_idx)))
-  if (length(extra_col_idx) > 0) {
-    cat("  Extra cols:", paste(sprintf("col%d='%s'", extra_col_idx,
-                                        col_codes[extra_col_idx]), collapse=", "), "\n")
+  last_ind <- max(which(ind_mask)); pi_row_idx <- integer(0); pi_names <- character(0)
+  if (last_ind < length(all_rows)) {
+    cand <- all_rows[(last_ind + 1):length(all_rows)]; c1 <- col1[cand]; c2 <- col2[cand]
+    keep <- (!is.na(c2) & c2 != "" & c2 != "NA") | (!is.na(c1) & c1 != "" & c1 != "NA")
+    pi_row_idx <- cand[keep]; pi_names <- c2[keep]
+    pi_names[pi_names == "" | is.na(pi_names)] <- c1[keep][pi_names == "" | is.na(pi_names)]
   }
+  ccn <- ifelse(nchar(cc) == 4 & startsWith(cc, "0"), substr(cc, 2, 4), cc)
 
-  # Row partitioning
-  all_data_rows <- seq(data_start, nr)
-  ind_mask      <- is_ind_row[all_data_rows]
-  ind_row_idx   <- all_data_rows[ind_mask]
-  ind_codes     <- col1[ind_row_idx]
-  ind_names     <- col2[ind_row_idx]
-  n_ind         <- length(ind_row_idx)
+  Z <- matrix(0, n_ind, length(ind_col_idx))
+  for (j in seq_along(ind_col_idx)) Z[, j] <- to_num(mat[ind_row_idx, ind_col_idx[j]])
+  rownames(Z) <- ind_codes; colnames(Z) <- ccn[ind_col_idx]
+  np <- length(pi_row_idx); PI <- matrix(0, np, length(ind_col_idx))
+  if (np > 0) { for (j in seq_along(ind_col_idx)) PI[, j] <- to_num(mat[pi_row_idx, ind_col_idx[j]]); rownames(PI) <- pi_names }
 
-  last_ind_pos  <- max(which(ind_mask))
-  if (last_ind_pos < length(all_data_rows)) {
-    pi_rows_cand <- all_data_rows[(last_ind_pos + 1):length(all_data_rows)]
-    pi_c1 <- col1[pi_rows_cand]; pi_c2 <- col2[pi_rows_cand]
-    keep  <- (!is.na(pi_c2) & pi_c2 != "" & pi_c2 != "NA") |
-             (!is.na(pi_c1) & pi_c1 != "" & pi_c1 != "NA")
-    pi_row_idx <- pi_rows_cand[keep]
-    pi_codes   <- pi_c1[keep]; pi_names <- pi_c2[keep]
-    # if name blank but code non-blank, use code as name
-    pi_names[pi_names == "" | is.na(pi_names)] <-
-      pi_codes[pi_names == "" | is.na(pi_names)]
-  } else {
-    pi_row_idx <- integer(0); pi_codes <- pi_names <- character(0)
-  }
-  cat(sprintf("  PI rows (%d): %s\n", length(pi_names),
-              paste(head(pi_names, 8), collapse = " | ")))
-
-  # Normalised column codes
-  col_codes_norm <- ifelse(nchar(col_codes) == 4 & startsWith(col_codes, "0"),
-                           substr(col_codes, 2, 4), col_codes)
-
-  # Z matrix
-  Z <- matrix(0, nrow = n_ind, ncol = length(ind_col_idx))
-  for (j in seq_along(ind_col_idx))
-    Z[, j] <- to_num(mat[ind_row_idx, ind_col_idx[j]])
-  rownames(Z) <- ind_codes
-  colnames(Z) <- col_codes_norm[ind_col_idx]
-
-  # PI matrix
-  np  <- length(pi_row_idx)
-  nci <- length(ind_col_idx)
-  PI  <- matrix(0, nrow = np, ncol = nci)
-  if (np > 0) {
-    for (j in seq_along(ind_col_idx))
-      PI[, j] <- to_num(mat[pi_row_idx, ind_col_idx[j]])
-    rownames(PI) <- pi_names
-    colnames(PI) <- col_codes_norm[ind_col_idx]
-  }
-
-  # Extra (FD) columns for industry rows and PI rows
-  extract_extra <- function(row_idx, col_idx) {
-    out <- list()
-    for (j in col_idx) {
-      lbl <- col_codes[j]
-      out[[lbl]] <- to_num(mat[row_idx, j])
-    }
-    out
-  }
-  extra_ind <- extract_extra(ind_row_idx, extra_col_idx)
-  extra_pi  <- extract_extra(pi_row_idx,  extra_col_idx)
-
-  list(Z=Z, PI=PI, pi_names=pi_names, pi_codes=pi_codes,
-       ind_codes=ind_codes, ind_names=ind_names,
-       col_codes_norm=col_codes_norm[ind_col_idx],
-       col_codes_all=col_codes, col_codes_norm_all=col_codes_norm,
-       extra_ind=extra_ind, extra_pi=extra_pi,
-       extra_col_idx=extra_col_idx,
-       ind_col_idx=ind_col_idx, ind_row_idx=ind_row_idx,
-       pi_row_idx=pi_row_idx, mat=mat, n_ind=n_ind)
+  list(Z = Z, PI = PI, pi_names = pi_names, ind_codes = ind_codes, ind_names = ind_names,
+       col_codes_norm = ccn[ind_col_idx], ind_col_idx = ind_col_idx,
+       ind_row_idx = ind_row_idx, mat = mat, n_ind = n_ind)
 }
 
-# ── 3b. Parse sheets ──────────────────────────────────────────
-cat("\n  Parsing Table 5 (Z_d — domestic, direct allocation)...\n")
-p5 <- parse_abs_io_sheet(io_file, "Table 5", "Table 5 (Z_d)")
-Z_d <- p5$Z
-industry_codes <- p5$ind_codes
-industry_names <- p5$ind_names
-n_ind          <- p5$n_ind
+p5 <- parse_abs_io_sheet(io_file, "Table 5", "Table 5 (domestic flows + primary inputs)")
+p2 <- parse_abs_io_sheet(io_file, "Table 2", "Table 2 (total use: final demand)")
+industry_codes <- p5$ind_codes; industry_names <- p5$ind_names; n_ind <- p5$n_ind
+cat(sprintf("  %d industries; Z_d is %d x %d\n", n_ind, nrow(p5$Z), ncol(p5$Z)))
 
-cat("\n  Parsing Table 8 (Z_total — indirect allocation)...\n")
-p8 <- parse_abs_io_sheet(io_file, "Table 8", "Table 8 (Z_total)")
-Z_total <- p8$Z
-
-cat("\n  Parsing Table 2 (use table — FD + primary inputs)...\n")
-p2 <- parse_abs_io_sheet(io_file, "Table 2", "Table 2 (use/FD/PI)")
-
-# ── 3c. Extract FD columns from Table 2 ──────────────────────
-cat("\n  Identifying final demand columns in Table 2...\n")
-cat("  Extra columns in Table 2:\n")
-ec_codes <- p2$col_codes_all[p2$extra_col_idx]
-for (i in seq_along(ec_codes))
-  cat(sprintf("    col %d: '%s'\n", p2$extra_col_idx[i], ec_codes[i]))
-
-# The FD columns in Table 2 are identified by their header labels.
-# From Table 2 inspection: after 114 industry cols, the extra col headers
-# in row col_header_row will be the FD category labels.
-# We also need to read the ROW BELOW col_header_row for descriptive names.
-# Use the actual column labels from the sheet.
-
-# Read up to 5 header rows to find descriptive FD column labels
-t2_mat <- p2$mat
-t2_all_codes <- p2$col_codes_all
-
-# For each extra column, collect labels from rows 1..data_start-1
-t2_data_start <- min(which(grepl("^[0-9]{3,5}$", trimws(as.character(t2_mat[,1])))))
-
-# Scan ALL columns beyond the industry block for FD labels (FD col headers may
-# be blank in the code row but populated in other header rows).
-last_ind_col_t2 <- max(p2$ind_col_idx)
-fd_scan_cols    <- seq(last_ind_col_t2 + 1, ncol(t2_mat))
-t2_hdr_rows     <- seq_len(t2_data_start - 1)
-
-all_fd_labels <- list()
-cat("  Descriptive labels for post-industry columns:\n")
-for (j in fd_scan_cols) {
-  lbls <- trimws(as.character(t2_mat[t2_hdr_rows, j]))
-  lbls <- lbls[!is.na(lbls) & lbls != "" & lbls != "NA"]
-  if (length(lbls) > 0) {
-    lbl_str <- paste(lbls, collapse = " | ")
-    all_fd_labels[[as.character(j)]] <- lbl_str
-    cat(sprintf("    col %3d: '%s'\n", j, substr(lbl_str, 1, 80)))
+# ── Final-demand column finders (shared by Table 2 and Table 5) ──
+fd_labels <- function(p) {
+  last <- max(p$ind_col_idx)
+  ds <- min(which(grepl("^[0-9]{3,5}$", trimws(as.character(p$mat[, 1])))))
+  hdr <- seq_len(ds - 1); out <- list()
+  for (j in seq(last + 1, ncol(p$mat))) {
+    l <- trimws(as.character(p$mat[hdr, j])); l <- l[!is.na(l) & l != "" & l != "NA"]
+    if (length(l)) out[[as.character(j)]] <- paste(l, collapse = " | ")
   }
+  out
 }
-
-all_fd_col_idx <- as.integer(names(all_fd_labels))
-
-# Match FD columns by keyword search
-find_fd_col <- function(label_list, col_idx, keywords) {
-  kw <- tolower(keywords)
-  for (j in col_idx) {
-    key <- as.character(j)
-    if (!key %in% names(label_list)) next
-    lbl <- tolower(label_list[[key]])
-    if (any(sapply(kw, function(k) grepl(k, lbl, fixed = TRUE)))) return(j)
-  }
-  NA_integer_
-}
-
-j_C  <- find_fd_col(all_fd_labels, all_fd_col_idx,
-                    c("household","hfce","h/hold","private final"))
-j_G  <- find_fd_col(all_fd_labels, all_fd_col_idx,
-                    c("general government","govt","gfce"))
-# For GFCF, collect ALL GFCF columns (private + public corps + govt) to match 5204.0 aggregate
-find_all_fd_cols <- function(label_list, col_idx, keywords) {
-  kw <- tolower(keywords)
-  hits <- c()
-  for (j in col_idx) {
-    key <- as.character(j)
-    if (!key %in% names(label_list)) next
-    lbl <- tolower(label_list[[key]])
-    if (any(sapply(kw, function(k) grepl(k, lbl, fixed = TRUE)))) hits <- c(hits, j)
+find_cols <- function(lbls, kw, all = FALSE) {   # all=TRUE: every keyword must match
+  kw <- tolower(kw); hits <- c()
+  for (k in names(lbls)) {
+    l <- norm_lbl(lbls[[k]])
+    hit <- if (all) all(sapply(kw, function(x) grepl(x, l, fixed = TRUE)))
+           else      any(sapply(kw, function(x) grepl(x, l, fixed = TRUE)))
+    if (hit) hits <- c(hits, as.integer(k))
   }
   hits
 }
-j_I_all <- find_all_fd_cols(all_fd_labels, all_fd_col_idx,
-                             c("gross fixed capital","gross fixed capial","gfcf"))
-j_I  <- if (length(j_I_all) > 0) j_I_all[1] else NA_integer_
-j_dI <- find_fd_col(all_fd_labels, all_fd_col_idx,
-                    c("inventori","inventory","stock"))
-j_X  <- find_fd_col(all_fd_labels, all_fd_col_idx,
-                    c("export"))
-j_M  <- find_fd_col(all_fd_labels, all_fd_col_idx,
-                    c("import"))
+get_col  <- function(j, mat, rows) { v <- to_num(mat[rows, j]); v[is.na(v)] <- 0; v }
+sum_cols <- function(js, p) if (length(js)) rowSums(sapply(js, function(j) get_col(j, p$mat, p$ind_row_idx))) else rep(0, p$n_ind)
+find_pi  <- function(names, kw) { kw <- tolower(kw); i <- which(sapply(tolower(names), function(x) any(sapply(kw, function(k) grepl(k, x, fixed = TRUE))))); if (length(i)) i[1] else NA }
 
-report_col <- function(nm, j) {
-  if (is.na(j)) cat(sprintf("  [WARN] %-4s: NOT FOUND\n", nm))
-  else cat(sprintf("  [OK]   %-4s: col %d '%s'\n", nm, j,
-                   substr(all_fd_labels[[as.character(j)]], 1, 60)))
-}
-report_col("C",  j_C);  report_col("G",  j_G)
-report_col("I",  j_I);  report_col("dI", j_dI)
-report_col("X",  j_X);  report_col("M",  j_M)
-
-# Extract FD vectors (indexed by product/industry code = same as p2$ind_codes)
-get_fd <- function(j, mat, ind_row_idx) {
-  if (is.na(j)) return(rep(0, length(ind_row_idx)))
-  v <- to_num(mat[ind_row_idx, j]); v[is.na(v)] <- 0; v
-}
-
-fd_C_raw  <- get_fd(j_C,  t2_mat, p2$ind_row_idx)
-fd_G_raw  <- get_fd(j_G,  t2_mat, p2$ind_row_idx)
-# GFCF: sum all GFCF columns (private Q3 + public corps Q4 + general govt Q5)
-if (length(j_I_all) > 1) {
-  fd_I_raw <- rowSums(sapply(j_I_all, function(j) get_fd(j, t2_mat, p2$ind_row_idx)))
-  cat(sprintf("  [INFO] GFCF: summing %d columns (%s)\n", length(j_I_all),
-              paste(j_I_all, collapse=",")))
-} else {
-  fd_I_raw <- get_fd(j_I,  t2_mat, p2$ind_row_idx)
-}
-fd_dI_raw <- get_fd(j_dI, t2_mat, p2$ind_row_idx)
-fd_X_raw  <- get_fd(j_X,  t2_mat, p2$ind_row_idx)
-fd_M_raw  <- get_fd(j_M,  t2_mat, p2$ind_row_idx)
-names(fd_C_raw) <- p2$ind_codes
-
-# ── 3d. Align Table 2 rows with Table 5 (Z_d) rows ───────────
-# Both use 3-digit or 5-digit numeric codes. Match directly.
-cat("\n  Aligning Table 2 rows → Table 5 industry order...\n")
-t2_codes <- p2$ind_codes  # product group codes from Table 2
-
-# Create mapping: for each industry_code from Table 5, find its position in Table 2
-idx_t2_in_t5 <- match(industry_codes, t2_codes)
-n_match      <- sum(!is.na(idx_t2_in_t5))
-cat(sprintf("  Matched %d / %d industries\n", n_match, n_ind))
-if (n_match < n_ind) {
-  cat("  Unmatched Table 5 codes (first 10):\n")
-  miss <- industry_codes[is.na(idx_t2_in_t5)]
-  cat("   ", paste(head(miss, 10), collapse = ", "), "\n")
-}
-
-# Reindex FD vectors to Table 5 order
-reindex <- function(v, idx) {
-  out <- rep(0, length(idx)); ok <- !is.na(idx)
-  out[ok] <- v[idx[ok]]; out
-}
-fd_C  <- reindex(fd_C_raw,  idx_t2_in_t5)
-fd_G  <- reindex(fd_G_raw,  idx_t2_in_t5)
-fd_I  <- reindex(fd_I_raw,  idx_t2_in_t5)
-fd_dI <- reindex(fd_dI_raw, idx_t2_in_t5)
-fd_X  <- reindex(fd_X_raw,  idx_t2_in_t5)
-fd_M  <- abs(reindex(fd_M_raw, idx_t2_in_t5))
-
-cat(sprintf("  FD totals: C=%.0f G=%.0f I=%.0f dI=%.0f X=%.0f M=%.0f\n",
-            sum(fd_C), sum(fd_G), sum(fd_I), sum(fd_dI), sum(fd_X), sum(fd_M)))
-
-# ── 3e. Primary inputs — sourced from Table 5 (same table as Z_d) ─
-# Using Table 5 ensures x, Z_d, CoE, GOS, taxes, imports are all internally consistent.
-# Table 2 is used only for FD composition vectors and the published GVA row.
-cat("\n  Extracting primary inputs from Table 5...\n")
-cat("  Table 5 PI row names:\n")
-for (i in seq_along(p5$pi_names))
-  cat(sprintf("    [%2d] '%s'\n", i, p5$pi_names[i]))
-
-find_pi <- function(names, keywords) {
-  kw <- tolower(keywords)
-  idx <- which(sapply(tolower(names), function(n)
-    any(sapply(kw, function(k) grepl(k, n, fixed = TRUE)))))
-  if (length(idx) == 0) NA_integer_ else idx[1]
-}
-
-# Locate rows in Table 5 PI
-i5_coe      <- find_pi(p5$pi_names, c("compensation","coe","wages","salaries"))
-i5_gos      <- find_pi(p5$pi_names, c("gross operating surplus","gos"))
-i5_taxes    <- find_pi(p5$pi_names, c("other taxes less subsidies on production",
-                                       "other taxes less subsidies on prod"))
-i5_imp_comp <- find_pi(p5$pi_names, c("complementary import"))
-i5_imp_cpet <- find_pi(p5$pi_names, c("competing import"))
-i5_x_out    <- find_pi(p5$pi_names, c("australian production","total output",
-                                       "gross output","total production"))
-
-cat(sprintf("  CoE row:      %s\n", ifelse(is.na(i5_coe),    "NOT FOUND", p5$pi_names[i5_coe])))
-cat(sprintf("  GOS row:      %s\n", ifelse(is.na(i5_gos),    "NOT FOUND", p5$pi_names[i5_gos])))
-cat(sprintf("  Taxes row:    %s\n", ifelse(is.na(i5_taxes),  "NOT FOUND", p5$pi_names[i5_taxes])))
-cat(sprintf("  Comp impts:   %s\n", ifelse(is.na(i5_imp_comp),"NOT FOUND", p5$pi_names[i5_imp_comp])))
-cat(sprintf("  Compet impts: %s\n", ifelse(is.na(i5_imp_cpet),"NOT FOUND", p5$pi_names[i5_imp_cpet])))
-cat(sprintf("  Output row:   %s\n", ifelse(is.na(i5_x_out),  "NOT FOUND", p5$pi_names[i5_x_out])))
-
-# Table 5 PI columns are in the same industry order as Z_d; align to industry_codes
-idx_p5_col <- match(industry_codes, p5$col_codes_norm)
-cat(sprintf("  Table 5 PI column match: %d / %d\n", sum(!is.na(idx_p5_col)), n_ind))
-
-get_pi_reindexed <- function(i, PI_mat, idx) {
-  if (is.na(i)) return(rep(0, length(idx)))
-  v_full <- as.numeric(PI_mat[i, ]); v_full[is.na(v_full)] <- 0
-  out <- rep(0, length(idx)); ok <- !is.na(idx)
-  out[ok] <- v_full[idx[ok]]; out
-}
-
-CoE      <- get_pi_reindexed(i5_coe,      p5$PI, idx_p5_col)
-GOS      <- get_pi_reindexed(i5_gos,      p5$PI, idx_p5_col)
-GMI      <- rep(0, n_ind)   # Table 5 has combined GOS+GMI; GMI set to 0
-taxes_sub <- get_pi_reindexed(i5_taxes,   p5$PI, idx_p5_col)
-imp_comp  <- get_pi_reindexed(i5_imp_comp,p5$PI, idx_p5_col)
-imp_compet <- get_pi_reindexed(i5_imp_cpet,p5$PI, idx_p5_col)
-x         <- get_pi_reindexed(i5_x_out,   p5$PI, idx_p5_col)
-names(x)  <- industry_codes
-
-# Published GVA still from Table 2 (Table 5 lacks that row)
-i2_gva <- find_pi(p2$pi_names, c("gross value added","gva"))
-cat(sprintf("  GVA row (T2): %s\n", ifelse(is.na(i2_gva), "NOT FOUND", p2$pi_names[i2_gva])))
-t2_col_codes_norm <- p2$col_codes_norm
-idx_t2_col        <- match(industry_codes, t2_col_codes_norm)
-gva_published     <- get_pi_reindexed(i2_gva, p2$PI, idx_t2_col)
-names(gva_published) <- industry_codes
-
-# Fallback for x: column sums of Z_d + all primary inputs
-if (all(x == 0)) {
-  cat("  [WARN] Gross output row not found — computing from column sums\n")
-  x <- colSums(Z_d, na.rm=TRUE) + CoE + GOS + taxes_sub + imp_comp + imp_compet
-  names(x) <- industry_codes
-  cat(sprintf("  Computed x range: [%.0f, %.0f]\n", min(x), max(x)))
-}
-
-cat(sprintf("\n  Gross output: min=%.0f, max=%.0f, sum=%.0f $m\n",
-            min(x, na.rm=TRUE), max(x, na.rm=TRUE), sum(x, na.rm=TRUE)))
-
-# ── 3f. Domestic content ratios ───────────────────────────────
-# dom_share[i] = x[i] / total_supply[i]
-# total_supply = Australian Production + all imports (Table 2 col 127 "Total Supply | T6")
-# Applied element-wise to final demand vectors before Leontief multiplication to
-# strip out the import content of each product's FD, fixing systematic import bias.
-cat("\n  Computing domestic content ratios (dom_share = x / total_supply)...\n")
-j_total_supply <- 127L
-total_supply_raw <- get_fd(j_total_supply, t2_mat, p2$ind_row_idx)  # in Table 2 product order
-cat(sprintf("  Total supply (T2 col %d): sum=%.0f $m, n_zero=%d\n",
-            j_total_supply, sum(total_supply_raw, na.rm=TRUE),
-            sum(total_supply_raw == 0, na.rm=TRUE)))
-# Align x to Table 2 product order (t2_codes), then compute ratio
-x_in_t2_order <- x[match(t2_codes, industry_codes)]
-x_in_t2_order[is.na(x_in_t2_order)] <- 0
-dom_share_raw <- pmin(pmax(x_in_t2_order / total_supply_raw, 0), 1)
-dom_share_raw[!is.finite(dom_share_raw)] <- 1   # if total_supply=0, treat as fully domestic
-dom_share <- reindex(dom_share_raw, idx_t2_in_t5)  # reindex to industry_codes (Table 5) order
-names(dom_share) <- industry_codes
-cat(sprintf("  dom_share: min=%.3f  median=%.3f  mean=%.3f  max=%.3f\n",
-            min(dom_share), median(dom_share), mean(dom_share), max(dom_share)))
-# Flag import-intensive sectors (dom_share < 0.5)
-low_dom <- which(dom_share < 0.5)
-if (length(low_dom) > 0) {
-  cat(sprintf("  Import-intensive sectors (dom_share < 0.5): %d\n", length(low_dom)))
-  for (i in low_dom)
-    cat(sprintf("    %-48s dom_share=%.3f\n",
-                substr(industry_names[i], 1, 48), dom_share[i]))
-}
+# ── Primary inputs and gross output from Table 5 ──
+xi_out <- find_pi(p5$pi_names, c("australian production", "total output", "gross output"))
+xi_coe <- find_pi(p5$pi_names, c("compensation"))
+xi_gos <- find_pi(p5$pi_names, c("gross operating surplus"))
+xi_tax <- find_pi(p5$pi_names, c("other taxes less subsidies on production"))
+xi_tpr <- find_pi(p5$pi_names, c("taxes less subsidies on products"))   # basic<->market wedge
+x        <- p5$PI[xi_out, ]; names(x) <- industry_codes
+CoE      <- p5$PI[xi_coe, ]; GOS <- p5$PI[xi_gos, ]; taxes_prod <- p5$PI[xi_tax, ]
+taxes_on_products <- p5$PI[xi_tpr, ]
+total_va <- CoE + GOS + taxes_prod              # GVA at basic prices, by industry
+names(total_va) <- industry_codes
+cat(sprintf("  Gross output sum=%.0f ; GVA(basic) sum=%.0f ; product taxes sum=%.0f $m\n",
+            sum(x), sum(total_va), sum(taxes_on_products)))
 
 # ============================================================
-# SECTION 4 — BUILD A_d AND LEONTIEF INVERSE
+# SECTION 3 — A_d, LEONTIEF INVERSE, VALUE-ADDED RATIOS
 # ============================================================
-cat("\n════ SECTION 4 — A_d AND LEONTIEF INVERSE ══════════════════\n")
-
-Z_d[is.na(Z_d)] <- 0
+cat("\n════ SECTION 3 — LEONTIEF INVERSE & VA RATIOS ══════════════\n")
+Z_d <- p5$Z; Z_d[is.na(Z_d)] <- 0
 x_safe <- x; x_safe[x_safe <= 0] <- NA
+A_d <- sweep(Z_d, 2, x_safe, "/"); A_d[is.na(A_d)] <- 0
+L_d <- solve(diag(n_ind) - A_d)
+rownames(L_d) <- colnames(L_d) <- industry_codes
+v <- ifelse(x > 0, total_va / x, 0); names(v) <- industry_codes
 
-A_d   <- sweep(Z_d, 2, x_safe, "/")
-A_d[is.na(A_d)] <- 0
-I_mat <- diag(n_ind)
-B     <- I_mat - A_d
-
-det_B <- tryCatch(det(B), error = function(e) NA_real_)
-cat(sprintf("  det(I - A_d) = %.6g\n", det_B))
-
-L_d <- tryCatch(solve(B), error = function(e) {
-  cat("  [WARN] Singular — using SVD pseudo-inverse\n")
-  sv <- svd(B); tol <- max(dim(B)) * .Machine$double.eps * sv$d[1]
-  sv$v %*% diag(ifelse(sv$d > tol, 1/sv$d, 0)) %*% t(sv$u)
-})
-rownames(L_d) <- industry_codes; colnames(L_d) <- industry_codes
-
-# Validation
 col_sums_A <- colSums(A_d)
-n_above1   <- sum(col_sums_A >= 1, na.rm = TRUE)
-cat(sprintf("  A_d column sums: min=%.4f max=%.4f mean=%.4f\n",
-            min(col_sums_A), max(col_sums_A), mean(col_sums_A)))
-if (n_above1 == 0) {
-  cat("  [OK]   All A_d col sums < 1\n")
-} else {
-  cat(sprintf("  [WARN] %d industries have A_d col sum >= 1\n", n_above1))
-  for (i in which(col_sums_A >= 1))
-    cat(sprintf("    %s: %.4f\n", industry_names[i], col_sums_A[i]))
-}
-
-diag_L    <- diag(L_d)
-n_below1  <- sum(diag_L < 1, na.rm = TRUE)
-cat(sprintf("  L_d diagonal:   min=%.4f max=%.4f\n", min(diag_L), max(diag_L)))
-if (n_below1 == 0) {
-  cat("  [OK]   All L_d diagonal >= 1\n")
-} else {
-  cat(sprintf("  [WARN] %d L_d diagonals < 1\n", n_below1))
-}
-
-# Reconstruction check using domestic final demand identity: f_d = x - rowSums(Z_d)
-# Table 2 FD columns include imported goods so L_d %*% f_total != x; use residual instead.
-f_d_identity <- x - rowSums(Z_d)
-f_d_identity[is.na(f_d_identity)] <- 0
-x_hat_chk  <- as.numeric(L_d %*% f_d_identity)
-pct_dev    <- abs((x_hat_chk - x) / x) * 100
-pct_dev[!is.finite(pct_dev)] <- NA
-cat(sprintf("  L_d %%*%% f_d vs x: max dev=%.3f%%, median dev=%.3f%%\n",
-            max(pct_dev, na.rm=TRUE), median(pct_dev, na.rm=TRUE)))
-if (max(pct_dev, na.rm=TRUE) < 0.01) {
-  cat("  [OK]   Reconstruction exact (f_d = x - rowSums(Z_d) identity)\n")
-} else {
-  cat("  [WARN] Unexpected reconstruction error — check Z_d / x alignment:\n")
-  top5 <- order(pct_dev, decreasing=TRUE)[1:5]
-  for (i in top5)
-    cat(sprintf("    %-45s x=%.0f x_hat=%.0f dev=%.1f%%\n",
-                substr(industry_names[i],1,45), x[i], x_hat_chk[i], pct_dev[i]))
-}
-# Also note: Table 2 FD cols include imports, so L_d %*% f_total != x for import-intensive sectors
-f_total_fd <- fd_C + fd_G + fd_I + fd_dI + fd_X
-f_total_fd[is.na(f_total_fd)] <- 0
-pct_dev_fd <- abs((as.numeric(L_d %*% f_total_fd) - x) / x) * 100
-cat(sprintf("  L_d %%*%% f_total (FD cols) vs x: median dev=%.1f%% [expected > 0 due to imports in FD]\n",
-            median(pct_dev_fd, na.rm=TRUE)))
+cat(sprintf("  A_d col sums: min=%.4f max=%.4f  (all<1: %s)\n",
+            min(col_sums_A), max(col_sums_A), all(col_sums_A < 1)))
+cat(sprintf("  L_d diagonal: min=%.4f max=%.4f  (all>=1: %s)\n",
+            min(diag(L_d)), max(diag(L_d)), all(diag(L_d) >= 1)))
+x_hat_chk <- as.numeric(L_d %*% (x - rowSums(Z_d)))
+cat(sprintf("  Reconstruction L_d(x - Z_d.1) vs x: max dev=%.4g%%\n",
+            max(abs((x_hat_chk - x) / x) * 100, na.rm = TRUE)))
 
 # ============================================================
-# SECTION 5 — VALUE-ADDED COEFFICIENTS
+# SECTION 4 — DOMESTIC FINAL DEMAND (Table 5) & COMPOSITION
 # ============================================================
-cat("\n════ SECTION 5 — VALUE-ADDED COEFFICIENTS ══════════════════\n")
+# Table 5 carries DOMESTIC final demand by category (cols after the industry
+# block). Sourcing it directly — instead of approximating Table 2 (total, incl.
+# imports) by a single domestic-content ratio — reproduces published GVA exactly.
+cat("\n════ SECTION 4 — DOMESTIC FINAL DEMAND & COMPOSITION ═══════\n")
+l5 <- fd_labels(p5); l2 <- fd_labels(p2)
+J5 <- list(C  = find_cols(l5, "household"),
+           G  = find_cols(l5, c("general government", "final consumption"), all = TRUE),
+           I  = find_cols(l5, "gross fixed cap"),
+           dI = find_cols(l5, "inventor"),
+           X  = find_cols(l5, "export"))
+J2 <- list(C  = find_cols(l2, c("households", "final consumption"), all = TRUE),
+           G  = find_cols(l2, c("general government", "final consumption"), all = TRUE),
+           I  = find_cols(l2, "gross fixed cap"),
+           dI = find_cols(l2, "inventor"),
+           X  = find_cols(l2, "export"))
+dom_fd <- lapply(J5, function(js) sum_cols(js, p5))          # domestic FD by product (Table 5)
 
-total_va <- CoE + GOS + GMI + taxes_sub
-v        <- total_va / x_safe
-v[is.na(v)] <- 0
-names(v) <- industry_codes
+m2 <- match(industry_codes, p2$ind_codes)                    # align Table 2 rows to Table 5 order
+tot_fd <- lapply(J2, function(js) {
+  v <- sum_cols(js, p2); o <- rep(0, n_ind); ok <- !is.na(m2); o[ok] <- v[m2[ok]]; o
+})
+cat_tot <- sapply(tot_fd, sum)                               # total (incl-import) category aggregates
+cat_dom <- sapply(dom_fd, sum)
+dom_share_cat <- cat_dom / cat_tot                           # category domestic fraction
+phi <- lapply(dom_fd, function(d) d / sum(d))                # domestic composition within category (sums to 1)
+for (k in names(phi)) names(phi[[k]]) <- industry_codes
 
-# Accounting identity: col_sum(A_d) + (VA + imports) / x = 1
-# A_d is domestic-only so imports appear as a separate primary input.
-total_imports <- imp_comp + imp_compet
-primary_total <- (total_va + total_imports) / x_safe
-primary_total[is.na(primary_total)] <- 0
-check_sum   <- col_sums_A + primary_total
-discrepancy <- abs(check_sum - 1)
-n_disc      <- sum(discrepancy > 0.005, na.rm=TRUE)
-cat(sprintf("  VA range: [%.0f, %.0f] $m\n", min(total_va), max(total_va)))
-cat(sprintf("  v range:  [%.4f, %.4f]\n",  min(v), max(v)))
-cat(sprintf("  Imports/x range: [%.4f, %.4f]\n", min(total_imports/x_safe,na.rm=TRUE),
-            max(total_imports/x_safe,na.rm=TRUE)))
-cat(sprintf("  A_col + (VA+imp)/x check: max discrepancy = %.4f\n", max(discrepancy,na.rm=TRUE)))
-if (n_disc == 0) {
-  cat("  [OK]   All industries: |A_col+(VA+imp)/x-1| <= 0.5%\n")
-} else {
-  cat(sprintf("  [WARN] %d industries exceed 0.5%% discrepancy:\n", n_disc))
-  for (i in which(discrepancy > 0.005))
-    cat(sprintf("    %-45s A=%.4f pi=%.4f sum=%.4f\n",
-                substr(industry_names[i],1,45), col_sums_A[i], primary_total[i], check_sum[i]))
+cat("  Component       total(T2)$m   domestic(T5)$m   dom.share\n")
+for (k in c("C", "G", "I", "dI", "X"))
+  cat(sprintf("    %-3s %15.0f %16.0f %10.3f\n", k, cat_tot[k], cat_dom[k], dom_share_cat[k]))
+
+# ============================================================
+# SECTION 4b — DISAGGREGATED DEMAND STREAMS (optional finer splits)
+# ============================================================
+# Finer E-side splits route to different industries, so when a forecast moves
+# the sub-components differently the mapping is more accurate. Two splits are
+# provided, matching common BoP / macro-model categories:
+#   exports     -> rural_goods, nonrural_commodities, manufactured, services, all_other
+#   consumption -> rent (dwelling services), non_rent
+# Each sub-stream gets its own base-year composition and domestic share, built by
+# partitioning the export / consumption columns. The sub-streams sum back to the
+# aggregate exactly, so the base year is still reproduced. Supplying the splits to
+# the forecast is optional — omit them and the aggregate X / C path is used.
+cat("\n════ SECTION 4b — DISAGGREGATED STREAMS ════════════════════\n")
+grp <- as.integer(substr(industry_codes, 1, nchar(industry_codes) - 2))
+
+# IO industry -> ANZSIC division concordance (used for aggregation & backtest)
+division <- rep(NA_character_, n_ind)
+rng <- function(a, b) which(grp >= a & grp <= b)
+division[rng(1, 5)]   <- "A"; division[rng(6, 10)]  <- "B"; division[rng(11, 25)] <- "C"
+division[rng(26, 29)] <- "D"; division[rng(30, 32)] <- "E"; division[grp == 33]   <- "F"
+division[grp == 39]   <- "G"; division[rng(44, 45)] <- "H"; division[rng(46, 52)] <- "I"
+division[rng(54, 60)] <- "J"; division[rng(62, 64)] <- "K"; division[grp == 66]   <- "L"
+division[grp == 67]   <- "L"; division[rng(69, 70)] <- "M"; division[rng(72, 73)] <- "N"
+division[rng(75, 77)] <- "O"; division[rng(80, 82)] <- "P"; division[rng(84, 86)] <- "Q"
+division[rng(89, 92)] <- "R"; division[rng(94, 95)] <- "S"
+division[industry_codes %in% c("6700", "6701")] <- "OD"   # imputed + actual dwelling rent
+stopifnot(!any(is.na(division)))
+div_names <- c(A="Agriculture", B="Mining", C="Manufacturing", D="Electricity/gas/water",
+  E="Construction", F="Wholesale", G="Retail", H="Accommodation/food", I="Transport",
+  J="Info media/telecom", K="Finance/insurance", L="Rental/real estate", M="Professional",
+  N="Administrative", O="Public admin", P="Education", Q="Health", R="Arts/rec",
+  S="Other services", OD="Ownership of dwellings")
+agg_div <- function(x) sapply(names(div_names), function(d) sum(x[division == d]))
+
+# Export product -> BoP bucket concordance (agreed boundary calls):
+#   rural_goods          = agriculture + food/beverage/tobacco mfg
+#   nonrural_commodities = mining + petroleum & coal products + basic metals (ex gold)
+#   manufactured         = rest of manufacturing
+#   services             = wholesale .. other services
+#   all_other            = residual (utilities/construction) + non-monetary gold
+xbucket <- rep("all_other", n_ind)
+xbucket[grp %in% c(1:5, 11:12)]              <- "rural_goods"
+xbucket[grp %in% c(6:10, 17, 21)]            <- "nonrural_commodities"
+xbucket[grp %in% c(13:16, 18:20, 22:25)]     <- "manufactured"
+xbucket[grp >= 33]                           <- "services"
+xlev <- c("rural_goods", "nonrural_commodities", "manufactured", "services", "all_other")
+
+# Gold is inside product 2102 (basic non-ferrous metals). Carve it out by value
+# and move it from nonrural_commodities to all_other, using the base-year ABS
+# Balance of Payments non-monetary gold export (5302.0 Table 6, current prices,
+# original; summed over the four quarters of the base financial year).
+read_bop_gold <- function(file, fy) {
+  m <- as.matrix(read_excel(file, sheet = "Data1", col_names = FALSE,
+                            col_types = "text", .name_repair = "minimal"))
+  desc <- norm_lbl(trimws(as.character(m[1, ]))); stype <- norm_lbl(trimws(as.character(m[3, ])))
+  gc <- which(grepl("current prices ; non-monetary gold", desc, fixed = TRUE) &
+              grepl("original", stype, fixed = TRUE))[1]
+  if (is.na(gc)) return(NA_real_)
+  c1 <- suppressWarnings(as.numeric(m[, 1])); dr <- which(!is.na(c1) & c1 > 20000)
+  mo <- as.integer(format(as.Date(c1[dr], origin = "1899-12-30"), "%m"))
+  yr <- as.integer(format(as.Date(c1[dr], origin = "1899-12-30"), "%Y"))
+  fy_of <- ifelse(mo >= 7, yr + 1, yr)            # Jul–Jun financial year
+  sum(to_num(m[dr[fy_of == fy], gc]))
+}
+i2102 <- which(industry_codes == "2102")
+gold_export_base <- read_bop_gold(bop_file, base_fy)
+cat(sprintf("  Non-monetary gold export (BoP %s, current prices) = %.0f $m\n", base_lbl, gold_export_base))
+gold_share_2102  <- if (length(i2102) && dom_fd$X[i2102] > 0)
+  min(gold_export_base / dom_fd$X[i2102], 1) else 0
+
+split_exports <- function(vec) {              # 115-vector -> 115 x 5 by bucket
+  M <- sapply(xlev, function(b) ifelse(xbucket == b, vec, 0))
+  g <- gold_share_2102 * vec[i2102]           # gold portion of product 2102
+  M[i2102, "nonrural_commodities"] <- M[i2102, "nonrural_commodities"] - g
+  M[i2102, "all_other"]            <- M[i2102, "all_other"] + g
+  M
+}
+Xdom <- split_exports(dom_fd$X); Xtot <- split_exports(tot_fd$X)
+phi_X <- apply(Xdom, 2, function(d) if (sum(d) > 0) d / sum(d) else d)
+sX    <- ifelse(colSums(Xtot) > 0, colSums(Xdom) / colSums(Xtot), 1)
+xbase <- colSums(Xtot)
+
+# Consumption -> rent (dwelling services: imputed + actual) vs non_rent
+rent  <- industry_codes %in% c("6700", "6701")
+Cdom  <- cbind(rent = ifelse(rent, dom_fd$C, 0), non_rent = ifelse(!rent, dom_fd$C, 0))
+Ctot  <- cbind(rent = ifelse(rent, tot_fd$C, 0), non_rent = ifelse(!rent, tot_fd$C, 0))
+phi_C <- apply(Cdom, 2, function(d) d / sum(d))
+sC    <- colSums(Cdom) / colSums(Ctot)
+cbase <- colSums(Ctot)
+
+cat(sprintf("  Export buckets ($m, dom.share):  %s\n",
+  paste(sprintf("%s=%.0f(%.2f)", xlev, xbase, sX), collapse = "  ")))
+cat(sprintf("  Consumption split ($m, dom.share): rent=%.0f(%.3f)  non_rent=%.0f(%.3f)\n",
+  cbase["rent"], sC["rent"], cbase["non_rent"], sC["non_rent"]))
+cat(sprintf("  [param] gold_export_base=%.0f -> %.0f%% of product 2102 routed to all_other\n",
+  gold_export_base, gold_share_2102 * 100))
+
+# ============================================================
+# SECTION 5 — FORECAST FUNCTION (dual real / nominal)
+# ============================================================
+cat("\n════ SECTION 5 — FORECAST FUNCTION ═════════════════════════\n")
+# Assemble the domestic final-demand vector from an expenditure spec E (named
+# list). E may give the aggregate categories C, G, I, dI, X, and/or finer splits:
+#   exports     -> any of rural_goods, nonrural_commodities, manufactured, services, all_other
+#   consumption -> rent, non_rent
+# Splits override their aggregate when present; otherwise the aggregate is used.
+assemble_fd <- function(E) {
+  fd <- rep(0, n_ind)
+  for (k in c("G", "I", "dI")) if (!is.null(E[[k]])) fd <- fd + E[[k]] * dom_share_cat[k] * phi[[k]]
+  if (any(c("rent", "non_rent") %in% names(E))) {
+    for (b in c("rent", "non_rent")) if (!is.null(E[[b]])) fd <- fd + E[[b]] * sC[b] * phi_C[, b]
+  } else if (!is.null(E[["C"]])) fd <- fd + E[["C"]] * dom_share_cat["C"] * phi[["C"]]
+  if (any(xlev %in% names(E))) {
+    for (b in xlev) if (!is.null(E[[b]])) fd <- fd + E[[b]] * sX[b] * phi_X[, b]
+  } else if (!is.null(E[["X"]])) fd <- fd + E[["X"]] * dom_share_cat["X"] * phi[["X"]]
+  fd
+}
+# E: named list of TOTAL (incl-import) expenditure levels (aggregate and/or splits).
+#    For real GVA supply real levels in 2023-24 prices; for nominal, nominal levels.
+# bias: optional per-industry multiplicative correction (default 1 = none).
+forecast_gva <- function(E, bias = rep(1, n_ind)) {
+  x_hat <- as.numeric(L_d %*% assemble_fd(E))
+  list(x = x_hat, gva = bias * v * x_hat)
 }
 
-# ============================================================
-# SECTION 6 — COMPOSITION VECTORS
-# ============================================================
-cat("\n════ SECTION 6 — COMPOSITION VECTORS ══════════════════════\n")
-
-safe_norm <- function(v_in, lbl) {
-  v_in[is.na(v_in)] <- 0
-  v_in <- pmax(v_in, 0)
-  tot  <- sum(v_in)
-  if (tot == 0) { cat(sprintf("  [WARN] %s all-zero\n", lbl)); return(v_in) }
-  v_in / tot
-}
-
-f_C  <- safe_norm(fd_C,  "C")
-f_G  <- safe_norm(fd_G,  "G")
-f_I  <- safe_norm(fd_I,  "I")
-f_dI <- safe_norm(fd_dI, "dI")
-f_X  <- safe_norm(fd_X,  "X")
-f_M  <- safe_norm(fd_M,  "M")
-
-print_top10 <- function(f_vec, label) {
-  cat(sprintf("\n  Top 10 — %s:\n", label))
-  ord <- order(f_vec, decreasing=TRUE)[1:min(10,length(f_vec))]
-  for (i in seq_along(ord))
-    cat(sprintf("    %2d. %-48s %.4f (%.1f%%)\n", i,
-                substr(industry_names[ord[i]],1,48),
-                f_vec[ord[i]], f_vec[ord[i]]*100))
-}
-print_top10(f_C,  "Household Consumption (C)")
-print_top10(f_G,  "Government (G)")
-print_top10(f_I,  "GFCF (I)")
-print_top10(f_dI, "Inventories (dI)")
-print_top10(f_X,  "Exports (X)")
-print_top10(f_M,  "Imports (M)")
-
-comp_df <- data.frame(
-  industry_code = industry_codes,
-  industry_name = industry_names,
-  f_C=f_C, f_G=f_G, f_I=f_I, f_dI=f_dI, f_X=f_X, f_M=f_M,
-  dom_share=dom_share,
-  stringsAsFactors = FALSE)
-
-# ============================================================
-# SECTION 7 — FORECASTING FUNCTION
-# ============================================================
-cat("\n════ SECTION 7 — FORECASTING FUNCTION ══════════════════════\n")
-
-gdp_to_industry_gva <- function(C, G, I, dI=0, X, M,
-                                 L_d, v, f_C, f_G, f_I, f_dI, f_X, f_M,
-                                 industry_codes, industry_names,
-                                 dom_share=NULL,
-                                 warn_prices=TRUE) {
-  if (warn_prices)
-    cat("  [NOTE] Inputs should be in 2022-23 prices ($m).\n")
-  # Build gross final demand vector (includes import content in each FD column)
-  f_gross <- C*f_C + G*f_G + I*f_I + dI*f_dI + X*f_X
-  # Apply domestic content ratios to strip import content from each product's FD
-  # This replaces the old "- M*f_M" deduction with a product-specific correction.
-  if (!is.null(dom_share)) {
-    f <- f_gross * dom_share
-    cat("  [INFO] dom_share applied — import content removed by product.\n")
-  } else {
-    f <- f_gross - M*f_M
+# User-facing entry point: map an expenditure forecast to dual (real + nominal)
+# industry GVA, plus a division-level summary with growth vs the 2023-24 base.
+#   real_E    : named vector C,G,I,dI,X of REAL totals in 2023-24 prices ($m)
+#   nominal_E : optional named vector of NOMINAL totals ($m) for the same period
+#   horizon_years / apply_bias : if TRUE, subtract the backtested per-division
+#                                growth bias (bias_annual * horizon) from real growth
+forecast_industry_gva <- function(real_E, nominal_E = NULL,
+                                   horizon_years = 1, apply_bias = FALSE) {
+  rg <- forecast_gva(real_E)$gva
+  ind <- data.frame(industry_code = industry_codes, industry_name = industry_names,
+                    division = division, gva_real = rg, stringsAsFactors = FALSE)
+  if (!is.null(nominal_E)) {
+    ng <- forecast_gva(nominal_E)$gva
+    ind$gva_nominal <- ng
+    ind$deflator <- ifelse(rg != 0, ng / rg, NA)
   }
-  x_hat <- as.numeric(L_d %*% f)
-  gva   <- v * x_hat
-  gva_total <- sum(gva, na.rm=TRUE)
-  gdp_exp   <- C + G + I + dI + X - M
-  gap       <- gva_total - gdp_exp
-  gap_pct   <- gap / gdp_exp * 100
-  cat(sprintf("\n  Reconciliation:\n"))
-  cat(sprintf("    sum(gva)      = %12.0f $m\n", gva_total))
-  cat(sprintf("    C+G+I+dI+X-M = %12.0f $m\n", gdp_exp))
-  cat(sprintf("    Gap           = %12.0f $m  (%.3f%% of GDP)\n", gap, gap_pct))
-  result <- data.frame(
-    industry_code = industry_codes,
-    industry_name = industry_names,
-    gross_output  = x_hat,
-    gva           = gva,
-    gva_share     = gva / gva_total,
-    stringsAsFactors = FALSE)
-  result[order(result$gva, decreasing=TRUE), ]
+  base_div <- agg_div(as.numeric(total_va))
+  g <- agg_div(rg) / base_div - 1
+  if (apply_bias) g <- g - bias_annual / 100 * horizon_years
+  div <- data.frame(division = names(div_names), division_name = div_names,
+                    gva_real = agg_div(rg), base_gva = base_div,
+                    real_growth_pct = g * 100, row.names = NULL)
+  if (!is.null(nominal_E)) div$gva_nominal <- agg_div(ng)
+  list(industry = ind, division = div)
 }
-cat("  [OK]   gdp_to_industry_gva() defined.\n")
+cat("  forecast_gva() and forecast_industry_gva() defined.\n")
 
 # ============================================================
-# SECTION 8 — PARSE 5204.0 AND RUN VALIDATION
+# SECTION 5b — LINEAR MAPPING COEFFICIENTS (for EViews etc.)
 # ============================================================
-cat("\n════ SECTION 8 — 5204.0 EXPENDITURE VALIDATION ════════════\n")
+# The model is exactly linear in the expenditure drivers, so
+#   GVA_j = sum_k beta[j,k] * E_k ,   beta[j,k] = v_j * s_k * (L_d %*% phi_k)_j
+# where k ranges over the (optionally split) demand drivers. These constant
+# coefficients are the portable form: GVA_agr = a*C + b*I + ... The same beta
+# apply to real and nominal E (the model uses identical coefficients for both).
+cat("\n════ SECTION 5b — LINEAR MAPPING COEFFICIENTS ══════════════\n")
+# Drivers include both aggregate (C, X) and split alternatives. Use EITHER C OR
+# {rent, non_rent}, and EITHER X OR {rural_goods..all_other} — not both (double-count).
+drivers <- list(
+  C                    = list(s = dom_share_cat["C"],         phi = phi$C),
+  rent                 = list(s = sC["rent"],                 phi = phi_C[, "rent"]),
+  non_rent             = list(s = sC["non_rent"],             phi = phi_C[, "non_rent"]),
+  G                    = list(s = dom_share_cat["G"],         phi = phi$G),
+  I                    = list(s = dom_share_cat["I"],         phi = phi$I),
+  dI                   = list(s = dom_share_cat["dI"],        phi = phi$dI),
+  X                    = list(s = dom_share_cat["X"],         phi = phi$X),
+  rural_goods          = list(s = sX["rural_goods"],          phi = phi_X[, "rural_goods"]),
+  nonrural_commodities = list(s = sX["nonrural_commodities"], phi = phi_X[, "nonrural_commodities"]),
+  manufactured         = list(s = sX["manufactured"],         phi = phi_X[, "manufactured"]),
+  services             = list(s = sX["services"],             phi = phi_X[, "services"]),
+  all_other            = list(s = sX["all_other"],            phi = phi_X[, "all_other"]))
+Beta_ind <- sapply(drivers, function(d) as.numeric(v * d$s * (L_d %*% d$phi)))  # 115 x 10
+rownames(Beta_ind) <- industry_codes
+Beta_div <- t(sapply(names(div_names), function(D) colSums(Beta_ind[division == D, , drop = FALSE])))
 
-# Data1 structure:
-#   Col 1: blank then metadata labels ("Unit","Series Type",...,"Series ID") in rows 2-10
-#          then dates in rows 11+ (ABS formats as Excel date or financial year string)
-#   Row 1: series descriptions in each column
-#   Rows 2-10: metadata
-#   Rows 11+: time-series data (col 1 = date, col 2+ = values)
-
-sna_raw <- read_excel(sna_file, sheet = "Data1", col_names = FALSE,
-                      col_types = "text", .name_repair = "minimal")
-sna_mat <- as.matrix(sna_raw)
-cat(sprintf("  5204 Data1: %d rows × %d cols\n", nrow(sna_mat), ncol(sna_mat)))
-
-# Row 1 = series descriptions
-series_desc <- trimws(as.character(sna_mat[1, ]))
-# Rows 2-10 = metadata
-# Col 1 metadata labels
-meta_labels <- trimws(as.character(sna_mat[2:10, 1]))
-cat("  Metadata labels:", paste(meta_labels, collapse=" | "), "\n")
-
-# Data starts at row 11 (index 11 in R, since row 1 = descriptions)
-# Find row where col 1 is blank and col 2+ start being numeric
-data_start_sna <- NA_integer_
-for (i in 11:min(20, nrow(sna_mat))) {
-  chk <- to_num(sna_mat[i, 2])
-  if (!is.na(chk) && chk != 0) { data_start_sna <- i; break }
-}
-if (is.na(data_start_sna)) data_start_sna <- 11
-cat(sprintf("  Data starts at row %d\n", data_start_sna))
-
-# Find 2022-23 row: col 1 contains a date; look for "2022-23" or
-# the Excel serial for June 2023 (≈ 45108)
-col1_data <- trimws(as.character(sna_mat[data_start_sna:nrow(sna_mat), 1]))
-yr_idx <- which(grepl("2022.23|2022-23|Jun.2023", col1_data, ignore.case=TRUE))
-
-# ABS stores annual FY dates as Excel serials; for 2022-23 (ending June 2023):
-#   June 1, 2023 = 45078  (ABS convention in this file)
-#   June 30, 2023 = 45107
-# Accept any serial in the range June 2023 (45078) through June 30 2023 (45107)
-if (length(yr_idx) == 0) {
-  col1_num <- suppressWarnings(as.numeric(col1_data))
-  yr_idx <- which(!is.na(col1_num) & col1_num >= 45078 & col1_num <= 45107)
-}
-if (length(yr_idx) == 0) {
-  # Count from series start: No. Obs row (row 9) tells us total obs;
-  # Series end (row 8) ≈ 45444 (Jun 2024), so 2022-23 = second-to-last
-  n_obs <- suppressWarnings(as.integer(to_num(sna_mat[9, 2])))
-  yr_idx <- n_obs - 1   # second-to-last observation = 2022-23
-}
-cat(sprintf("  2022-23 row index within data: %s\n", paste(yr_idx, collapse=",")))
-target_row <- data_start_sna + yr_idx[1] - 1
-cat(sprintf("  Full row index: %d, col1 value: '%s'\n",
-            target_row, sna_mat[target_row, 1]))
-
-# Find current-prices series columns
-is_cp <- grepl("current price", series_desc, ignore.case=TRUE)
-cp_idx <- which(is_cp)
-cat(sprintf("  'Current prices' series found: %d\n", length(cp_idx)))
-if (length(cp_idx) > 0) {
-  for (i in head(cp_idx, 10))
-    cat(sprintf("    col %3d: '%s'\n", i, substr(series_desc[i], 1, 80)))
-}
-
-# Locate specific series (current prices)
-find_sna_series <- function(descs, idx, keywords, exclude_kw = NULL) {
-  kw <- tolower(keywords)
-  ex <- if (!is.null(exclude_kw)) tolower(exclude_kw) else character(0)
-  for (i in idx) {
-    d <- tolower(descs[i])
-    if (all(sapply(kw, function(k) grepl(k, d, fixed=TRUE))) &&
-        (length(ex) == 0 || !any(sapply(ex, function(k) grepl(k, d, fixed=TRUE))))) return(i)
-  }
-  NA_integer_
-}
-
-# If no current prices found, fall back to all columns
-search_idx <- if (length(cp_idx) > 0) cp_idx else seq_along(series_desc)
-
-# Household final consumption
-col_hh <- find_sna_series(series_desc, search_idx,
-                           c("household", "final consumption"),
-                           exclude_kw = c("all sectors"))
-if (is.na(col_hh))
-  col_hh <- find_sna_series(series_desc, search_idx, c("households","final consumption expenditure"))
-
-# Government final consumption — want TOTAL general government (not national/state sub-aggregate)
-col_gg <- find_sna_series(series_desc, search_idx,
-                           c("general government","final consumption"),
-                           exclude_kw = c("national","state","defence","non-defence"))
-if (is.na(col_gg))
-  col_gg <- find_sna_series(series_desc, search_idx,
-                             c("general government","final consumption"))
-
-# GFCF — want total all-sectors aggregate first, then fallback
-col_gfcf <- find_sna_series(series_desc, search_idx,
-                              c("all sectors","gross fixed capital formation"))
-if (is.na(col_gfcf))
-  col_gfcf <- find_sna_series(series_desc, search_idx,
-                               c("gross fixed capital formation"),
-                               exclude_kw = c("dwelling","intellectual","private","public"))
-if (is.na(col_gfcf))
-  col_gfcf <- find_sna_series(series_desc, search_idx, c("gross fixed capital formation"))
-
-col_inv <- find_sna_series(series_desc, search_idx,
-                            c("changes in inventories"),
-                            exclude_kw = c("farm","non-farm","private","public"))
-if (is.na(col_inv))
-  col_inv <- find_sna_series(series_desc, search_idx,
-                              c("changes in inventories"),
-                              exclude_kw = c("farm","non-farm"))
-if (is.na(col_inv))
-  col_inv <- find_sna_series(series_desc, search_idx, c("changes in inventories"))
-
-col_exp  <- find_sna_series(series_desc, search_idx, c("exports of goods"))
-col_imp  <- find_sna_series(series_desc, search_idx, c("imports of goods"))
-
-get_sna_val <- function(col, mat, row) {
-  if (is.na(col) || col > ncol(mat)) return(NA_real_)
-  to_num(mat[row, col])
-}
-
-sna_C  <- get_sna_val(col_hh,   sna_mat, target_row)
-sna_G  <- get_sna_val(col_gg,   sna_mat, target_row)
-sna_I  <- get_sna_val(col_gfcf, sna_mat, target_row)
-sna_dI <- get_sna_val(col_inv,  sna_mat, target_row)
-sna_X  <- get_sna_val(col_exp,  sna_mat, target_row)
-sna_M  <- abs(get_sna_val(col_imp, sna_mat, target_row))
-
-cat("\n  5204.0 series columns found:\n")
-for (nm in c("HH","GG","GFCF","Inv","Exp","Imp")) {
-  col_j <- switch(nm, HH=col_hh, GG=col_gg, GFCF=col_gfcf,
-                  Inv=col_inv, Exp=col_exp, Imp=col_imp)
-  if (!is.na(col_j))
-    cat(sprintf("    %-6s col %3d: '%s'\n", nm, col_j,
-                substr(series_desc[col_j],1,70)))
-  else
-    cat(sprintf("    %-6s NOT FOUND\n", nm))
-}
-
-cat(sprintf("\n  2022-23 expenditure ($m):\n"))
-cat(sprintf("    C  = %s\n", ifelse(is.na(sna_C),  "NOT FOUND", format(round(sna_C),  big.mark=","))))
-cat(sprintf("    G  = %s\n", ifelse(is.na(sna_G),  "NOT FOUND", format(round(sna_G),  big.mark=","))))
-cat(sprintf("    I  = %s\n", ifelse(is.na(sna_I),  "NOT FOUND", format(round(sna_I),  big.mark=","))))
-cat(sprintf("    dI = %s\n", ifelse(is.na(sna_dI), "NOT FOUND", format(round(sna_dI), big.mark=","))))
-cat(sprintf("    X  = %s\n", ifelse(is.na(sna_X),  "NOT FOUND", format(round(sna_X),  big.mark=","))))
-cat(sprintf("    M  = %s\n", ifelse(is.na(sna_M),  "NOT FOUND", format(round(sna_M),  big.mark=","))))
-
-# GDP cross-check
-# IO table imports: Table 2 has no FD imports column; use PI row totals from Table 5
-# (comp + compet imports are inputs to each industry; total = economy-wide imports)
-io_imports <- sum(imp_comp, na.rm=TRUE) + sum(imp_compet, na.rm=TRUE)
-io_gdp  <- sum(fd_C)+sum(fd_G)+sum(fd_I)+sum(fd_dI)+sum(fd_X) - io_imports
-sna_gdp <- tryCatch(sna_C+sna_G+sna_I+sna_dI+sna_X-sna_M, error=function(e) NA_real_)
-cat(sprintf("\n  IO table GDP:  %.0f $m  (using PI-row imports = %.0f $m)\n",
-            io_gdp, io_imports))
-cat(sprintf("  5204.0 GDP:    %s\n", ifelse(is.na(sna_gdp),"NOT AVAILABLE",
-                                              format(round(sna_gdp), big.mark=","))))
-
-if (!is.na(sna_gdp) && sna_gdp != 0) {
-  gdp_diff_pct <- (sna_gdp - io_gdp) / sna_gdp * 100
-  cat(sprintf("  Difference:    %.2f%% of SNA GDP\n", gdp_diff_pct))
-  if (abs(gdp_diff_pct) > 1)
-    cat("  [WARNING] >1%% gap — possible vintage mismatch\n")
-  else
-    cat("  [OK]   Within 1%% — releases consistent\n")
-}
-
-# Use IO table values if SNA not found
-use_C  <- ifelse(is.na(sna_C),  sum(fd_C),  sna_C)
-use_G  <- ifelse(is.na(sna_G),  sum(fd_G),  sna_G)
-use_I  <- ifelse(is.na(sna_I),  sum(fd_I),  sna_I)
-use_dI <- ifelse(is.na(sna_dI), sum(fd_dI), sna_dI)
-use_X  <- ifelse(is.na(sna_X),  sum(fd_X),  sna_X)
-use_M  <- ifelse(is.na(sna_M),  sum(fd_M),  sna_M)
-
-cat("\n  Running forecast with 2022-23 actuals...\n")
-results <- gdp_to_industry_gva(
-  C=use_C, G=use_G, I=use_I, dI=use_dI, X=use_X, M=use_M,
-  L_d=L_d, v=v, f_C=f_C, f_G=f_G, f_I=f_I, f_dI=f_dI, f_X=f_X, f_M=f_M,
-  industry_codes=industry_codes, industry_names=industry_names,
-  dom_share=dom_share, warn_prices=FALSE)
-
-cat(sprintf("\n  Top 10 by GVA:\n  %-48s %12s %8s\n","Industry","GVA($m)","Share"))
-cat(sprintf("  %s\n", strrep("-",71)))
-for (i in 1:min(10,nrow(results)))
-  cat(sprintf("  %-48s %12.0f %7.2f%%\n",
-              substr(results$industry_name[i],1,48),
-              results$gva[i], results$gva_share[i]*100))
+# Linearity check: beta %*% E reproduces forecast_gva for an arbitrary driver vector
+Etest <- list(rent = 200000, non_rent = 900000, G = 600000, I = 600000, dI = 5000,
+              rural_goods = 60000, nonrural_commodities = 360000, manufactured = 35000,
+              services = 150000, all_other = 36000)
+gva_fn  <- forecast_gva(Etest)$gva
+Evec <- setNames(rep(0, ncol(Beta_ind)), colnames(Beta_ind))   # C, X left at 0 (split path)
+Evec[names(Etest)] <- unlist(Etest)
+gva_lin <- as.numeric(Beta_ind %*% Evec)
+cat(sprintf("  Linearity check: max |beta·E − forecast_gva| = %.4g $m (should be ~0)\n",
+            max(abs(gva_lin - gva_fn))))
+cat(sprintf("  Coefficient matrices: industries %d x %d, divisions %d x %d\n",
+            nrow(Beta_ind), ncol(Beta_ind), nrow(Beta_div), ncol(Beta_div)))
 
 # ============================================================
-# SECTION 9 — VALIDATE AGAINST PUBLISHED GVA
+# SECTION 6 — IN-SAMPLE VALIDATION (base-year reconstruction)
 # ============================================================
-cat("\n════ SECTION 9 — VALIDATE AGAINST PUBLISHED GVA ══════════\n")
+cat("\n════ SECTION 6 — IN-SAMPLE VALIDATION ══════════════════════\n")
+base_E <- as.list(cat_tot)                       # base-year totals reproduce the IO table
+fc0 <- forecast_gva(base_E)
+err0 <- (fc0$gva - total_va) / ifelse(total_va != 0, total_va, NA) * 100
+cat(sprintf("  Base-year totals -> published GVA:\n"))
+cat(sprintf("    aggregate err = %+.4f%%   median|err| = %.4f%%   max|err| = %.4f%%   within 1%% = %d/%d\n",
+            (sum(fc0$gva) - sum(total_va)) / sum(total_va) * 100,
+            median(abs(err0), na.rm = TRUE), max(abs(err0), na.rm = TRUE),
+            sum(abs(err0) < 1, na.rm = TRUE), n_ind))
 
-published_gva <- total_va
-names(published_gva) <- industry_codes
+val_df <- data.frame(industry_code = industry_codes, industry_name = industry_names,
+                     implied_gva = fc0$gva, published_gva = as.numeric(total_va),
+                     pct_error = err0, stringsAsFactors = FALSE)
 
-val_df <- data.frame(
-  industry_code = industry_codes,
-  industry_name = industry_names,
-  implied_gva   = results$gva[match(industry_codes, results$industry_code)],
-  published_gva = published_gva,
-  stringsAsFactors = FALSE)
-val_df$pct_error <- (val_df$implied_gva - val_df$published_gva) /
-                    val_df$published_gva * 100
-val_df$pct_error[!is.finite(val_df$pct_error)] <- NA
-val_df$flag <- abs(val_df$pct_error) > 1
-
-n_flagged <- sum(val_df$flag, na.rm=TRUE)
-cat(sprintf("  Published total GVA: %.0f $m\n", sum(published_gva,na.rm=TRUE)))
-cat(sprintf("  Implied total GVA:   %.0f $m\n", sum(val_df$implied_gva,na.rm=TRUE)))
-cat(sprintf("  Industries |err|>1%%: %d\n", n_flagged))
-
-cat(sprintf("\n  %-48s %11s %11s %9s\n",
-            "Industry","Implied($m)","Pub($m)","%%Err"))
-cat(sprintf("  %s\n", strrep("-",82)))
-for (i in seq_len(nrow(val_df))) {
-  flag <- if (!is.na(val_df$flag[i]) && val_df$flag[i]) " ***" else ""
-  cat(sprintf("  %-48s %11.0f %11.0f %8.2f%%%s\n",
-              substr(val_df$industry_name[i],1,48),
-              val_df$implied_gva[i], val_df$published_gva[i],
-              val_df$pct_error[i], flag))
+# ============================================================
+# SECTION 7 — ANNUAL NATIONAL-ACCOUNTS READERS (5204.0)
+# ============================================================
+cat("\n════ SECTION 7 — READ 5204.0 ANNUAL SERIES ════════════════\n")
+# Generic reader: returns description row, data matrix, and FY-end year per row.
+read_asna <- function(file) {
+  m <- as.matrix(read_excel(file, sheet = "Data1", col_names = FALSE,
+                            col_types = "text", .name_repair = "minimal"))
+  desc <- norm_lbl(trimws(as.character(m[1, ])))
+  c1 <- suppressWarnings(as.numeric(trimws(as.character(m[, 1]))))
+  drows <- which(!is.na(c1) & c1 > 20000)        # rows with an Excel date serial
+  fy_end <- as.integer(format(as.Date(c1[drows], origin = "1899-12-30"), "%Y"))
+  list(m = m, desc = desc, drows = drows, fy_end = fy_end)
 }
-if (n_flagged == 0) {
-  cat("\n  [PASS] All within 1%%\n")
-} else {
-  cat(sprintf("\n  [FAIL] %d industries exceed 1%% — likely vintage/coverage differences\n",
-              n_flagged))
+# find the CVM-level and CP-level column for a component (exclude % change / contribution / sub-splits)
+find_level_col <- function(desc, kw, price, exclude = c("percentage", "contribution", "per capita", "implicit")) {
+  kw <- tolower(kw)
+  cand <- which(sapply(seq_along(desc), function(i) {
+    d <- desc[i]
+    all(sapply(kw, function(k) grepl(k, d, fixed = TRUE))) &&
+      grepl(price, d, fixed = TRUE) &&
+      !any(sapply(exclude, function(e) grepl(e, d, fixed = TRUE)))
+  }))
+  if (length(cand)) cand[1] else NA_integer_
 }
+val_at <- function(rd, col, fy) {               # value of series `col` in FY ending `fy`
+  if (is.na(col)) return(NA_real_)
+  r <- rd$drows[match(fy, rd$fy_end)]; if (is.na(r)) return(NA_real_)
+  to_num(rd$m[r, col])
+}
+
+exp_rd <- read_asna(exp_file)
+comp_kw <- list(C  = c("households", "final consumption expenditure"),
+                G  = c("general government", "final consumption expenditure"),
+                I  = c("all sectors", "gross fixed capital formation"),
+                dI = c("changes in inventories"),
+                X  = c("exports of goods"),
+                M  = c("imports of goods"))
+exp_col <- list(
+  cvm = sapply(comp_kw, function(k) find_level_col(exp_rd$desc, k, "chain volume",
+              exclude = c("percentage", "contribution", "per capita", "implicit", "farm", "public", "private", "national", "state", "defence"))),
+  cp  = sapply(comp_kw, function(k) find_level_col(exp_rd$desc, k, "current price",
+              exclude = c("percentage", "contribution", "per capita", "implicit", "farm", "public", "private", "national", "state", "defence"))))
+cat("  Expenditure component columns (CVM / CP):\n")
+for (k in names(comp_kw))
+  cat(sprintf("    %-3s  cvm col %3s  cp col %3s\n", k, exp_col$cvm[k], exp_col$cp[k]))
+
+# GVA-by-industry division reader: division total = "(<letter>) ; chain volume measures"
+gva_rd <- read_asna(gva_file)
+div_letters <- c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S")
+div_col_cvm <- sapply(div_letters, function(L)
+  { i <- which(grepl(sprintf("(%s) ; chain volume measures", tolower(L)), gva_rd$desc, fixed = TRUE)); if (length(i)) i[1] else NA })
+od_col_cvm  <- which(grepl("ownership of dwellings ; chain volume measures", gva_rd$desc, fixed = TRUE))[1]
+div_col_cvm <- c(div_col_cvm, OD = od_col_cvm)
+cat(sprintf("  Division CVM columns found: %d / 20\n", sum(!is.na(div_col_cvm))))
+
+# Available FY years common to both files (IO base = base_lbl, set in Section 1)
+years_all <- sort(intersect(exp_rd$fy_end, gva_rd$fy_end))
+cat(sprintf("  Annual data spans FY-end %d..%d ; IO base = %s\n",
+            min(years_all), max(years_all), base_lbl))
+
+# ============================================================
+# SECTION 8 — BACKTEST: modelled vs actual real GVA growth
+# ============================================================
+cat("\n════ SECTION 9 — BACKTEST (real GVA growth by division) ════\n")
+base_div_model <- agg_div(as.numeric(total_va))     # base-year modelled GVA by division
+exp_ratio <- function(price_cols, fy) sapply(c("C","G","I","dI","X"),
+  function(k) val_at(exp_rd, price_cols[k], fy) / val_at(exp_rd, price_cols[k], base_fy))
+div_actual <- function(fy) sapply(names(div_names),
+  function(d) val_at(gva_rd, div_col_cvm[d], fy))
+base_div_actual <- div_actual(base_fy)
+
+# test years: all available except base; flag COVID years (2020,2021) for exclusion from bias
+test_years <- setdiff(years_all, base_fy)
+covid_fy   <- c(2020, 2021)
+bt_rows <- list(); tot_model <- c(); tot_actual <- c()
+for (fy in test_years) {
+  rr <- exp_ratio(exp_col$cvm, fy)
+  if (any(is.na(rr))) next
+  realE <- as.list(cat_tot); for (k in names(rr)) realE[[k]] <- cat_tot[k] * rr[k]
+  model_div <- agg_div(forecast_gva(realE)$gva); actual_div <- div_actual(fy)
+  g_model  <- model_div / base_div_model - 1
+  g_actual <- actual_div / base_div_actual - 1
+  tot_model[as.character(fy)]  <- sum(model_div)  / sum(base_div_model)  - 1
+  tot_actual[as.character(fy)] <- sum(actual_div) / sum(base_div_actual) - 1
+  bt_rows[[as.character(fy)]] <- data.frame(
+    fy_end = fy, division = names(div_names), horizon = fy - base_fy,
+    g_model = g_model * 100, g_actual = g_actual * 100,
+    gap_pp = (g_model - g_actual) * 100, row.names = NULL)
+}
+backtest <- do.call(rbind, bt_rows)
+# Print only a recent window; distant years carry large coefficient drift (full table -> CSV).
+cat("  (recent window; 2023-24-calibrated coefficients — full series in backtest_results.csv)\n")
+for (fy in sort(test_years)) {
+  if (abs(fy - base_fy) > 6) next
+  sub <- backtest[backtest$fy_end == fy, ]; if (!nrow(sub)) next
+  tag <- if (fy %in% covid_fy) " [COVID]" else ""
+  cat(sprintf("  FY %d-%02d (h=%+d)%s : median|gap|=%.2fpp  within2pp=%2d/20  total model=%+.2f%% actual=%+.2f%%\n",
+      fy - 1, fy %% 100, fy - base_fy, tag, median(abs(sub$gap_pp)), sum(abs(sub$gap_pp) < 2),
+      tot_model[as.character(fy)] * 100, tot_actual[as.character(fy)] * 100))
+}
+
+# ── Per-division bias: slope of cumulative gap vs horizon (regression through origin) ──
+# over non-COVID years within ±3y of base. +ve => model over-predicts growth by pp/yr.
+bias_src <- backtest[!(backtest$fy_end %in% covid_fy) & abs(backtest$horizon) <= 3 & backtest$horizon != 0, ]
+bias_annual <- sapply(names(div_names), function(d) {
+  s <- bias_src[bias_src$division == d, ]
+  if (!nrow(s)) return(0)
+  sum(s$gap_pp * s$horizon) / sum(s$horizon^2)         # slope through origin
+})
+bias_tbl <- data.frame(division = names(div_names), division_name = div_names,
+                       bias_annual_pp = round(bias_annual, 3),
+                       n_years = sapply(names(div_names), function(d) sum(bias_src$division == d)),
+                       row.names = NULL)
+cat("\n  Per-division annualised growth bias (model − actual, pp/yr; +ve = over-predicts):\n")
+for (i in order(-abs(bias_tbl$bias_annual_pp))[1:8])
+  cat(sprintf("    %-3s %-22s %+6.2f pp/yr (n=%d)\n", bias_tbl$division[i],
+              bias_tbl$division_name[i], bias_tbl$bias_annual_pp[i], bias_tbl$n_years[i]))
+cat(sprintf("  [NOTE] Bias factors from %d non-COVID year(s) within ±3y of base; treat as indicative.\n",
+            length(unique(bias_src$fy_end))))
+
+# ── Worked example: dual real/nominal GVA from the latest actual expenditure ──
+cat("\n  Worked example — forecast_industry_gva() on latest-year actual expenditure:\n")
+latest_fy <- max(test_years)
+rE <- as.list(cat_tot); nE <- as.list(cat_tot)
+rr <- exp_ratio(exp_col$cvm, latest_fy); nn <- exp_ratio(exp_col$cp, latest_fy)
+for (k in names(rr)) { rE[[k]] <- cat_tot[k] * rr[k]; nE[[k]] <- cat_tot[k] * nn[k] }
+ex <- forecast_industry_gva(rE, nE, horizon_years = latest_fy - base_fy, apply_bias = TRUE)
+gva_real_tot <- sum(ex$industry$gva_real); gva_nom_tot <- sum(ex$industry$gva_nominal)
+cat(sprintf("    FY %d-%02d:  real GVA = %.0f $m (2023-24 prices) | nominal GVA = %.0f $m | implied deflator = %.3f\n",
+            latest_fy - 1, latest_fy %% 100, gva_real_tot, gva_nom_tot, gva_nom_tot / gva_real_tot))
+cat("    Division real growth vs 2023-24 (bias-corrected): top movers\n")
+dv <- ex$division[order(-ex$division$real_growth_pct), ]
+for (i in c(1:3, (nrow(dv) - 2):nrow(dv)))
+  cat(sprintf("      %-22s %+6.2f%%\n", dv$division_name[i], dv$real_growth_pct[i]))
+
+# ── Disaggregated-export demonstration ──
+cat("\n  Disaggregated exports — consistency and impact:\n")
+base_full <- c(list(C = cat_tot["C"], G = cat_tot["G"], I = cat_tot["I"],
+                    dI = cat_tot["dI"]), as.list(xbase))          # buckets sum back to X
+mining0 <- agg_div(forecast_gva(base_full)$gva)["B"]
+cat(sprintf("    consistency: split-base vs aggregate-base total GVA diff = %.4g $m\n",
+            sum(forecast_gva(base_full)$gva) - sum(forecast_gva(as.list(cat_tot))$gva)))
+d  <- 0.10 * xbase["nonrural_commodities"]                       # +10%% commodity exports
+sp <- base_full; sp$nonrural_commodities <- sp$nonrural_commodities + d
+ag <- list(C = cat_tot["C"], G = cat_tot["G"], I = cat_tot["I"],
+           dI = cat_tot["dI"], X = sum(xbase) + d)               # same $ via aggregate X
+dM_split <- agg_div(forecast_gva(sp)$gva)["B"] - mining0
+dM_agg   <- agg_div(forecast_gva(ag)$gva)["B"] - mining0
+cat(sprintf("    +$%.0fm commodity exports -> Mining GVA: %+.0f$m (split) vs %+.0f$m (aggregate-X)\n",
+            d, dM_split, dM_agg))
+
+# ============================================================
+# SECTION 9 — MARKET-PRICE COEFFICIENTS & EVIEWS EXPORT
+# ============================================================
+# Industry GVA is at BASIC prices; the E-side drivers are at MARKET (purchasers')
+# prices — higher by taxes-less-subsidies-on-products. Convert with
+#   rho_k = basic / market   (from 5204.0 current-price aggregates)
+# so the coefficients accept market-price series directly: beta_mkt = beta * rho_k.
+# Imputed/actual rent carry no product tax (rho = 1); export buckets share X's basis.
+cat("\n════ SECTION 9 — MARKET-PRICE COEFFICIENTS ═════════════════\n")
+mkt <- sapply(c("C", "G", "I", "dI", "X"),
+              function(k) as.numeric(val_at(exp_rd, exp_col$cp[k], base_fy)))
+mkt <- setNames(as.numeric(mkt), names(mkt))    # drop carried names to avoid compound names
+rentb <- as.numeric(cbase["non_rent"])
+rho <- c(C        = as.numeric(cat_tot["C"]) / mkt[["C"]],
+         rent     = 1,
+         non_rent = rentb / (mkt[["C"]] - as.numeric(cbase["rent"])),
+         G        = as.numeric(cat_tot["G"]) / mkt[["G"]],
+         I        = as.numeric(cat_tot["I"]) / mkt[["I"]],
+         dI       = 1,
+         X        = as.numeric(cat_tot["X"]) / mkt[["X"]])
+rho <- c(rho, setNames(rep(as.numeric(rho["X"]), length(xlev)), xlev))
+rho <- rho[colnames(Beta_ind)]
+Beta_ind_mkt <- sweep(Beta_ind, 2, rho, "*")
+Beta_div_mkt <- sweep(Beta_div, 2, rho, "*")
+gdp_mkt <- as.numeric(val_at(exp_rd, exp_col$cp["C"], base_fy)) +
+           as.numeric(val_at(exp_rd, exp_col$cp["G"], base_fy)) +
+           as.numeric(val_at(exp_rd, exp_col$cp["I"], base_fy)) +
+           as.numeric(val_at(exp_rd, exp_col$cp["dI"], base_fy)) +
+           as.numeric(val_at(exp_rd, exp_col$cp["X"], base_fy)) -
+           as.numeric(val_at(exp_rd, exp_col$cp["M"], base_fy))
+prod_tax_wedge <- gdp_mkt - sum(total_va)
+cat(sprintf("  rho (basic/market): C=%.3f rent=%.3f non_rent=%.3f G=%.3f I=%.3f X=%.3f\n",
+            rho["C"], rho["rent"], rho["non_rent"], rho["G"], rho["I"], rho["X"]))
+cat(sprintf("  GDP(market)=%.0f = sum GVA(basic) %.0f + taxes on products %.0f (%.1f%%)\n",
+            gdp_mkt, sum(total_va), prod_tax_wedge, prod_tax_wedge / gdp_mkt * 100))
+
+# Ready-to-paste EViews program (market-price drivers -> basic-price GVA by division)
+prg_map <- c(rent = "RENT", non_rent = "NONRENT", G = "GOV", I = "INV", dI = "DINV",
+             rural_goods = "X_RURAL", nonrural_commodities = "X_COMM",
+             manufactured = "X_MANUF", services = "X_SERV", all_other = "X_OTHER")
+prg <- c("' EViews: market-price expenditure drivers -> industry GVA (basic prices)",
+         "' Generated by build_io_model.R (ABS 2023-24 IO base). Coefficients accept",
+         "' MARKET-price series; rename the RHS series to match your model.",
+         "' GDP(market) = sum(GVA basic) + taxes on products (~6.3% of GDP).", "")
+for (D in names(div_names)) {
+  co <- Beta_div_mkt[D, names(prg_map)]; keep <- abs(co) > 1e-5
+  signed <- sprintf("%s %.5f*%s", ifelse(co[keep] >= 0, "+", "-"), abs(co[keep]), prg_map[keep])
+  rhs <- sub("^\\+ ", "", paste(signed, collapse = " "))   # drop leading "+ "
+  nm <- substr(gsub("[^A-Za-z0-9]", "_", toupper(div_names[D])), 1, 20)
+  prg <- c(prg, sprintf("genr GVA_%s = %s", nm, rhs))
+}
+prg <- c(prg, "", paste0("genr GVA_TOTAL_BASIC = ",
+         paste(sprintf("GVA_%s", substr(gsub("[^A-Za-z0-9]", "_", toupper(div_names)), 1, 20)),
+               collapse = " + ")))
+writeLines(prg, "outputs/gva_mapping_eviews.prg")
+cat("  [OK] gva_mapping_eviews.prg\n")
 
 # ============================================================
 # SECTION 10 — SAVE OUTPUTS
 # ============================================================
-cat("\n════ SECTION 10 — SAVING OUTPUTS ══════════════════════════\n")
-
-io_model <- list(A_d=A_d, L_d=L_d, v=v,
-                 f_C=f_C, f_G=f_G, f_I=f_I, f_dI=f_dI, f_X=f_X, f_M=f_M,
-                 dom_share=dom_share,
-                 industry_codes=industry_codes, industry_names=industry_names,
-                 x=x, Z_d=Z_d, Z_total=Z_total)
-saveRDS(io_model, "outputs/io_model.rds")
-cat("  [OK] io_model.rds\n")
-
-write.csv(comp_df, "outputs/composition_vectors.csv", row.names=FALSE)
-cat("  [OK] composition_vectors.csv\n")
-
-L_df <- as.data.frame(L_d)
-colnames(L_df) <- industry_names; rownames(L_df) <- industry_names
-write.csv(L_df, "outputs/leontief_inverse.csv", row.names=TRUE)
-cat("  [OK] leontief_inverse.csv\n")
-
-write.csv(val_df, "outputs/validation_results.csv", row.names=FALSE)
-cat("  [OK] validation_results.csv\n")
-
-# ── Final summary ─────────────────────────────────────────────
-cat("\n════ FINAL SUMMARY ══════════════════════════════════════════\n")
-cat(sprintf("  Industries (n):            %d\n", n_ind))
-cat(sprintf("  A_d / L_d dimensions:      %d × %d\n", nrow(A_d), ncol(A_d)))
-cat(sprintf("  A_d col sum check:         %s\n",
-            ifelse(n_above1==0,"PASS","FAIL")))
-cat(sprintf("  L_d diagonal check:        %s\n",
-            ifelse(n_below1==0,"PASS","FAIL")))
-cat(sprintf("  Max reconstruction error:  %.3f%%\n", max(pct_dev,na.rm=TRUE)))
-cat(sprintf("  GVA validation:            %s (%d/%d within 1%%)\n",
-            ifelse(n_flagged==0,"PASS","FAIL"), n_ind-n_flagged, n_ind))
-implied_total <- sum(val_df$implied_gva, na.rm=TRUE)
-pub_total     <- sum(val_df$published_gva, na.rm=TRUE)
-agg_gva_gap   <- (implied_total - pub_total) / pub_total * 100
-cat(sprintf("  Implied vs Published GVA:  %+.2f%% (%.0f vs %.0f $m)\n",
-            agg_gva_gap, implied_total, pub_total))
-if (!is.na(sna_gdp) && sna_gdp!=0)
-  cat(sprintf("  IO table vs SNA (vintage): %.3f%% of SNA GDP\n", gdp_diff_pct))
-
-# ============================================================
-# SECTION 11 — GHOSH SUPPLY-SIDE MODEL
-# ============================================================
-cat("\n════ SECTION 11 — GHOSH SUPPLY-SIDE MODEL ══════════════════\n")
-
-# ── 11a. Build allocation coefficient matrix B and Ghosh inverse ─
-# B[i,j] = Z_d[i,j] / x[i]  (row-normalised: share of i's output going to j)
-cat("\n  Building Ghosh allocation matrix B...\n")
-x_safe_g <- x; x_safe_g[x_safe_g <= 0] <- NA
-B <- sweep(Z_d, 1, x_safe_g, "/")
-B[is.na(B)] <- 0
-
-row_sums_B <- rowSums(B)
-cat(sprintf("  B row sums: min=%.4f  max=%.4f  mean=%.4f\n",
-            min(row_sums_B), max(row_sums_B), mean(row_sums_B)))
-
-cat("  Inverting (I - B) for Ghosh inverse G...\n")
-I_mat_g <- diag(n_ind)
-G <- tryCatch(solve(I_mat_g - B), error = function(e) {
-  cat("  [WARN] Singular — using SVD pseudo-inverse\n")
-  sv <- svd(I_mat_g - B)
-  tol <- max(dim(I_mat_g - B)) * .Machine$double.eps * sv$d[1]
-  sv$v %*% diag(ifelse(sv$d > tol, 1/sv$d, 0)) %*% t(sv$u)
-})
-rownames(G) <- industry_codes; colnames(G) <- industry_codes
-cat(sprintf("  G diagonal: min=%.4f  max=%.4f\n",
-            min(diag(G)), max(diag(G))))
-
-# ── 11b. Validate Ghosh: v' %*% G should recover x' ─────────────
-# Primary inputs (value added + imports) by industry — sourced from Table 5
-primary_inputs <- CoE + GOS + taxes_sub + imp_comp + imp_compet
-primary_inputs[is.na(primary_inputs)] <- 0
-x_hat_ghosh <- as.numeric(primary_inputs %*% G)
-pct_dev_g   <- abs((x_hat_ghosh - x) / x) * 100
-pct_dev_g[!is.finite(pct_dev_g)] <- NA
-cat(sprintf("  Ghosh reconstruction (v' G vs x): max=%.3f%%  median=%.3f%%\n",
-            max(pct_dev_g, na.rm=TRUE), median(pct_dev_g, na.rm=TRUE)))
-
-# ── 11c. Refined petroleum import supply shock ───────────────────
-# Scenario: 20% reduction in refined petroleum imports to Australia.
-#
-# Australia imports the majority of its refined petroleum (diesel, jet fuel,
-# petrol) as finished products — not just crude for domestic refining.
-# These imports flow to EVERY oil-using industry, not just the petroleum
-# manufacturing sector.
-#
-# Approach: use the imported intermediate matrix Z_m = Z_total - Z_d.
-# Z_m[i, j] = imports of product i used by industry j as an intermediate input.
-# The "Petroleum and coal product manufacturing" row of Z_m captures imported
-# refined petroleum (diesel, jet fuel, petrol) consumed by each industry.
-# This correctly distributes the shock across Road Transport, Air Transport,
-# Mining, Agriculture etc., weighted by their actual import consumption.
-
-shock_reduction <- 0.20   # 20% reduction in refined petroleum imports
-
-# ── Build imported intermediate matrix ───────────────────────────
-Z_m <- Z_total - Z_d
-Z_m[is.na(Z_m)] <- 0
-Z_m[Z_m < 0]    <- 0   # clamp numerical noise from matrix subtraction
-
-# ── Identify petroleum product row(s) ────────────────────────────
-# "Petroleum and coal product manufacturing" row = refined petroleum products
-# (diesel, jet fuel, petrol, LPG, etc.) flowing as imported intermediates.
-petrol_row <- grep("petroleum and coal product|oil and gas extraction", industry_names, ignore.case = TRUE)
-cat(sprintf("\n  Petroleum product row(s) matched: %s\n",
-            paste(industry_names[petrol_row], collapse = ", ")))
-
-# Each industry's use of IMPORTED refined petroleum as an intermediate input
-petrol_import_vec <- colSums(Z_m[petrol_row, , drop = FALSE])
-names(petrol_import_vec) <- industry_codes
-
-total_petrol_import <- sum(petrol_import_vec, na.rm = TRUE)
-total_imp_compet    <- sum(imp_compet, na.rm = TRUE)
-
-cat(sprintf("  Total imported refined petroleum (Z_m row sum): $%.0f m\n",
-            total_petrol_import))
-cat(sprintf("  As share of total competing imports:            %.1f%%\n",
-            total_petrol_import / total_imp_compet * 100))
-
-# ── Diagnostic: petroleum import exposure by industry ────────────
-cat(sprintf("\n  [Diagnostic] Top 20 industries by imported refined petroleum use ($m):\n"))
-cat(sprintf("    %-50s %10s %8s\n", "Industry", "Petrol imp", "% of total"))
-top_petrol <- order(petrol_import_vec, decreasing = TRUE)[1:min(20, length(petrol_import_vec))]
-for (i in top_petrol) {
-  if (petrol_import_vec[i] < 1) break
-  cat(sprintf("    %-50s %10.0f %7.1f%%\n",
-              substr(industry_names[i], 1, 50),
-              petrol_import_vec[i],
-              petrol_import_vec[i] / total_petrol_import * 100))
+cat("\n════ SECTION 10 — SAVE OUTPUTS ═════════════════════════════\n")
+io_model <- list(
+  A_d = A_d, L_d = L_d, v = v, x = x, Z_d = Z_d, total_va = total_va,
+  taxes_on_products = taxes_on_products, n_ind = n_ind,
+  phi = phi, dom_share_cat = dom_share_cat, cat_tot = cat_tot,
+  phi_X = phi_X, sX = sX, xbase = xbase, xlev = xlev, xbucket = xbucket,
+  phi_C = phi_C, sC = sC, cbase = cbase,
+  gold_export_base = gold_export_base, gold_share_2102 = gold_share_2102,
+  industry_codes = industry_codes, industry_names = industry_names,
+  division = division, div_names = div_names, bias_annual = bias_annual,
+  rho_basic_to_market = rho, prod_tax_wedge = prod_tax_wedge,
+  agg_div = agg_div, assemble_fd = assemble_fd, forecast_gva = forecast_gva,
+  forecast_industry_gva = forecast_industry_gva)
+# Rebind the saved functions to a self-contained environment so io_model.rds
+# works standalone (readRDS in a fresh session keeps access to L_d, phi, v, ...).
+model_env <- list2env(io_model)
+for (fn in c("agg_div", "assemble_fd", "forecast_gva", "forecast_industry_gva")) {
+  environment(model_env[[fn]]) <- model_env      # rebind the copy that lookups resolve to
+  io_model[[fn]] <- model_env[[fn]]
 }
+saveRDS(io_model, "outputs/io_model.rds");           cat("  [OK] io_model.rds\n")
+write.csv(val_df, "outputs/validation_results.csv", row.names = FALSE); cat("  [OK] validation_results.csv\n")
+write.csv(backtest, "outputs/backtest_results.csv", row.names = FALSE); cat("  [OK] backtest_results.csv\n")
+write.csv(bias_tbl, "outputs/bias_factors.csv", row.names = FALSE);     cat("  [OK] bias_factors.csv\n")
+comp_df <- data.frame(industry_code = industry_codes, industry_name = industry_names,
+                      division = division,
+                      f_C = phi$C, f_G = phi$G, f_I = phi$I, f_dI = phi$dI, f_X = phi$X,
+                      v = as.numeric(v), stringsAsFactors = FALSE)
+write.csv(comp_df, "outputs/composition_vectors.csv", row.names = FALSE); cat("  [OK] composition_vectors.csv\n")
+write.csv(data.frame(industry_code = industry_codes, industry_name = industry_names,
+                     division = division, round(Beta_ind, 5), row.names = NULL),
+          "outputs/gva_mapping_industry.csv", row.names = FALSE);  cat("  [OK] gva_mapping_industry.csv\n")
+write.csv(data.frame(division = names(div_names), division_name = div_names,
+                     round(Beta_div, 5), row.names = NULL),
+          "outputs/gva_mapping_division.csv", row.names = FALSE);  cat("  [OK] gva_mapping_division.csv\n")
+write.csv(data.frame(division = names(div_names), division_name = div_names,
+                     round(Beta_div_mkt, 5), row.names = NULL),
+          "outputs/gva_mapping_division_market.csv", row.names = FALSE); cat("  [OK] gva_mapping_division_market.csv (market-price inputs)\n")
+write.csv(data.frame(industry_code = industry_codes, industry_name = industry_names,
+                     division = division, round(Beta_ind_mkt, 5), row.names = NULL),
+          "outputs/gva_mapping_industry_market.csv", row.names = FALSE); cat("  [OK] gva_mapping_industry_market.csv\n")
+L_df <- as.data.frame(L_d); colnames(L_df) <- rownames(L_df) <- industry_names
+write.csv(L_df, "outputs/leontief_inverse.csv", row.names = TRUE);      cat("  [OK] leontief_inverse.csv\n")
 
-# ── Apply shock ──────────────────────────────────────────────────
-# Reduce each industry's primary inputs by its imported petroleum exposure × shock.
-# This correctly spreads the shock across all petroleum-using industries.
-cat(sprintf("\n  Running refined petroleum import shock (%.0f%% reduction)...\n",
-            shock_reduction * 100))
-
-delta_primary   <- shock_reduction * petrol_import_vec
-delta_primary[is.na(delta_primary)] <- 0
-primary_shocked <- primary_inputs - delta_primary
-primary_shocked[primary_shocked < 0] <- 0
-
-imp_shock_size <- sum(delta_primary, na.rm = TRUE)
-cat(sprintf("  Import shock size: $%.0f m (%.1f%% of total competing imports)\n",
-            imp_shock_size, imp_shock_size / total_imp_compet * 100))
-
-# Forward propagate through supply chain via Ghosh inverse
-x_base_g    <- as.numeric(primary_inputs %*% G)
-x_shocked_g <- as.numeric(primary_shocked %*% G)
-
-delta_x   <- x_shocked_g - x_base_g
-delta_gva <- v * delta_x
-
-# ── 11d. Results ─────────────────────────────────────────────────
-shock_df <- data.frame(
-  industry_code      = industry_codes,
-  industry_name      = industry_names,
-  petrol_import_exp  = round(petrol_import_vec),
-  x_base             = round(x_base_g),
-  x_shocked          = round(x_shocked_g),
-  delta_x            = round(delta_x),
-  gva_base           = round(v * x_base_g),
-  gva_shocked        = round(v * x_shocked_g),
-  delta_gva          = round(delta_gva),
-  delta_gva_pct      = ifelse(v * x_base_g != 0,
-                              delta_gva / (v * x_base_g) * 100, NA_real_),
-  stringsAsFactors = FALSE
-)
-shock_df <- shock_df[order(shock_df$delta_gva), ]
-
-total_gva_loss <- sum(shock_df$delta_gva, na.rm = TRUE)
-cat(sprintf("  Total GVA impact:  $%.0f m\n", total_gva_loss))
-cat(sprintf("  As %% of total GVA: %.2f%%\n",
-            total_gva_loss / sum(v * x_base_g, na.rm = TRUE) * 100))
-
-cat(sprintf("\n  %-48s %10s %10s %8s\n",
-            "Industry", "Base GVA", "Δ GVA", "% chg"))
-cat(sprintf("  %s\n", strrep("-", 80)))
-
-# Most-affected industries (all with delta_gva < 0)
-affected <- shock_df[shock_df$delta_gva < 0, ]
-cat(sprintf("  [Top 20 most affected]\n"))
-for (i in 1:min(20, nrow(affected)))
-  cat(sprintf("  %-48s %10.0f %10.0f %7.2f%%\n",
-              substr(affected$industry_name[i], 1, 48),
-              affected$gva_base[i], affected$delta_gva[i],
-              affected$delta_gva_pct[i]))
-
-# ── 11e. Final use decomposition from Ghosh output changes ───────
-# Each sector's gross output change is allocated to final demand components
-# proportionally: delta_fd_k[i] = delta_x[i] * (fd_k[i] / x[i])
-# where fd_k[i] / x[i] is the share of sector i's output flowing to category k.
-cat("\n  Decomposing output changes into final demand components...\n")
-
-x_safe_fd <- x; x_safe_fd[x_safe_fd <= 0] <- NA
-names(x_safe_fd) <- industry_codes
-
-delta_fd_C  <- delta_x * (fd_C  / x_safe_fd)
-delta_fd_G  <- delta_x * (fd_G  / x_safe_fd)
-delta_fd_I  <- delta_x * (fd_I  / x_safe_fd)
-delta_fd_dI <- delta_x * (fd_dI / x_safe_fd)
-delta_fd_X  <- delta_x * (fd_X  / x_safe_fd)
-
-delta_fd_C[is.na(delta_fd_C)]   <- 0
-delta_fd_G[is.na(delta_fd_G)]   <- 0
-delta_fd_I[is.na(delta_fd_I)]   <- 0
-delta_fd_dI[is.na(delta_fd_dI)] <- 0
-delta_fd_X[is.na(delta_fd_X)]   <- 0
-
-# Direct import shock: the 20% petroleum cut is a reduction in M (positive = less imports)
-delta_M_direct <- imp_shock_size
-
-total_delta_C  <- sum(delta_fd_C,  na.rm = TRUE)
-total_delta_G  <- sum(delta_fd_G,  na.rm = TRUE)
-total_delta_I  <- sum(delta_fd_I,  na.rm = TRUE)
-total_delta_dI <- sum(delta_fd_dI, na.rm = TRUE)
-total_delta_X  <- sum(delta_fd_X,  na.rm = TRUE)
-
-cat(sprintf("\n  Final use changes implied by Ghosh output shock ($m):\n"))
-cat(sprintf("    dC  (Household consumption):  %+10.0f\n", total_delta_C))
-cat(sprintf("    dG  (Government consumption): %+10.0f\n", total_delta_G))
-cat(sprintf("    dI  (Gross fixed capital):    %+10.0f\n", total_delta_I))
-cat(sprintf("    ddI (Inventories):            %+10.0f\n", total_delta_dI))
-cat(sprintf("    dX  (Exports):                %+10.0f\n", total_delta_X))
-cat(sprintf("    dM  (Import shock, source):   %+10.0f  [direct petroleum cut]\n",
-            -delta_M_direct))
-
-# Implied expenditure-side ΔGDP: ΔC+ΔG+ΔI+ΔdI+ΔX - (-ΔM) = sum + delta_M_direct
-# (imports fell, so ΔM is negative in GDP identity → adds back)
-implied_delta_gdp_fd <- total_delta_C + total_delta_G + total_delta_I +
-                        total_delta_dI + total_delta_X + delta_M_direct
-cat(sprintf("\n  Implied dGDP (C+G+I+dI+X-M):  %+10.0f $m\n", implied_delta_gdp_fd))
-cat(sprintf("  GVA-side dGDP:                 %+10.0f $m\n", total_gva_loss))
-cat(sprintf("  Discrepancy (FD vs GVA side):  %+10.0f $m\n",
-            implied_delta_gdp_fd - total_gva_loss))
-
-# Append sector-level FD columns to shock_df (match by industry_code after sort)
-shock_df$delta_fd_C  <- round(delta_fd_C[shock_df$industry_code])
-shock_df$delta_fd_G  <- round(delta_fd_G[shock_df$industry_code])
-shock_df$delta_fd_I  <- round(delta_fd_I[shock_df$industry_code])
-shock_df$delta_fd_dI <- round(delta_fd_dI[shock_df$industry_code])
-shock_df$delta_fd_X  <- round(delta_fd_X[shock_df$industry_code])
-
-# Macro model handoff: economy-wide aggregate shocks by expenditure component
-fd_macro_shock <- data.frame(
-  component   = c("C",  "G",  "I",  "dI", "X",  "M"),
-  description = c("Household consumption", "Government consumption",
-                  "Gross fixed capital formation", "Change in inventories",
-                  "Exports", "Imports (direct petroleum cut)"),
-  delta_m     = round(c(total_delta_C, total_delta_G, total_delta_I,
-                         total_delta_dI, total_delta_X, -delta_M_direct)),
-  stringsAsFactors = FALSE
-)
-
-cat(sprintf("\n  Macro model handoff — expenditure shocks ($m):\n"))
-cat(sprintf("    %-6s %-36s %12s\n", "Comp.", "Description", "Delta ($m)"))
-cat(sprintf("    %s\n", strrep("-", 58)))
-for (i in seq_len(nrow(fd_macro_shock)))
-  cat(sprintf("    %-6s %-36s %+12.0f\n",
-              fd_macro_shock$component[i],
-              fd_macro_shock$description[i],
-              fd_macro_shock$delta_m[i]))
-
-# ── 11f. Save Ghosh outputs ───────────────────────────────────────
-write.csv(shock_df, "outputs/oil_shock_ghosh.csv", row.names = FALSE)
-cat("\n  [OK] oil_shock_ghosh.csv (includes sector-level delta_fd_* columns)\n")
-
-write.csv(fd_macro_shock, "outputs/oil_shock_macro_handoff.csv", row.names = FALSE)
-cat("  [OK] oil_shock_macro_handoff.csv\n")
-
-G_df <- as.data.frame(G)
-colnames(G_df) <- industry_names; rownames(G_df) <- industry_names
-write.csv(G_df, "outputs/ghosh_inverse.csv", row.names = TRUE)
-cat("  [OK] ghosh_inverse.csv\n")
-
-# Save G and primary_inputs to model object for reuse
-io_model$G              <- G
-io_model$B              <- B
-io_model$primary_inputs <- primary_inputs
-saveRDS(io_model, "outputs/io_model.rds")
-cat("  [OK] io_model.rds (updated with G, B, primary_inputs)\n")
-
-sink(type="message"); sink()
+cat("\n════ SUMMARY ═══════════════════════════════════════════════\n")
+cat(sprintf("  Industries: %d  |  In-sample GVA within 1%%: %d/%d  |  agg err %+.3f%%\n",
+            n_ind, sum(abs(err0) < 1, na.rm = TRUE), n_ind,
+            (sum(fc0$gva) - sum(total_va)) / sum(total_va) * 100))
+post <- sort(test_years[test_years > base_fy])
+if (length(post)) {
+  med <- sapply(post, function(fy) median(abs(backtest$gap_pp[backtest$fy_end == fy])))
+  cat(sprintf("  Backtest median|gap| (post-base yrs %s): %s pp\n",
+              paste(post - 1, post %% 100, sep = "-", collapse = ", "),
+              paste(sprintf("%.2f", med), collapse = ", ")))
+}
+sink(type = "message"); sink()
 cat("Done.\n")

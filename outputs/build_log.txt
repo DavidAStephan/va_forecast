@@ -1,730 +1,113 @@
-Warning message:
-package 'dplyr' was built under R version 4.2.3 
 
 ════ SECTION 1 — DOWNLOAD ══════════════════════════════════
-  [SKIP] 5209055001DO001_202223.xlsx 
+  [SKIP] 5209055001DO001_202324.xlsx 
 NULL
   [SKIP] 5204002_Expenditure_on_GDP.xlsx 
 NULL
+  [SKIP] 5204005_GVA_by_Industry.xlsx 
+NULL
+  [SKIP] 530206.xlsx 
+NULL
 
-════ SECTION 2 — SHEET INSPECTION ══════════════════════════
-IO sheets: Contents | Table 1 | Table 2 | Table 3 | Table 4 | Table 5 | Table 6 | Table 7 | Table 8 | Table 9 | Table 10 | Table 17 | Table 19 | Table 20 | Table 21 | Table 23 | Table 24 | Table 25 | Table 26 | Table 27 | Table 28 | Table 29 | Table 30 | Table 31 | Table 32 | Table 33 | Table 34 | Table 35 | Table 36 | Table 37 | Table 38 | Table 39 
-SNA sheets: Index | Data1 | Enquiries 
+════ SECTION 2 — PARSE IO TABLES ══════════════════════════
+  Parsing 'Table 5 (domestic flows + primary inputs)'...
+  Parsing 'Table 2 (total use: final demand)'...
+  115 industries; Z_d is 115 x 115
+  Gross output sum=4979467 ; GVA(basic) sum=2511352 ; product taxes sum=34128 $m
 
-── Table 2 (first 6 rows, first 10 cols) ──
-        
-1   <NA>
-2   <NA>
-3 SUPPLY
-4    101
-5    102
-6    103
-                                                                                                          
-1                                                                                                      USE
-2 Table 2. INPUT BY INDUSTRY AND FINAL USE CATEGORY AND AUSTRALIAN PRODUCTION AND IMPORTS BY PRODUCT GROUP
-3                                                                                                     <NA>
-4                                                                     Sheep, grains, beef and dairy cattle
-5                                                                              Poultry and other livestock
-6                                                                                        Other agriculture
-                                                                  
-1                                 0101                        0102
-2 Sheep, grains, beef and dairy cattle Poultry and other livestock
-3                                 <NA>                        <NA>
-4                   3254.0630000000001          328.13600000000002
-5                                61.17                     159.346
-6                   2577.6840000000002          870.86500000000001
-                                                      
-1               0103        0201                  0301
-2  Other agriculture Aquaculture  Forestry and logging
-3               <NA>        <NA>                  <NA>
-4 32.515000000000001           0 3.0000000000000001E-3
-5            161.446           0                     0
-6 564.33100000000002           0 5.6000000000000001E-2
-                               
-1                          0401
-2 Fishing, hunting and trapping
-3                          <NA>
-4                         0.629
-5            1.5029999999999999
-6                          1E-3
-                                                                
-1                                               0501        0601
-2 Agriculture, forestry and fishing support services Coal mining
-3                                               <NA>        <NA>
-4                                 8.0180000000000007           0
-5                                                  0           0
-6                                 6040.5169999999998           0
+════ SECTION 3 — LEONTIEF INVERSE & VA RATIOS ══════════════
+  A_d col sums: min=0.0700 max=0.7622  (all<1: TRUE)
+  L_d diagonal: min=1.0000 max=1.7786  (all>=1: TRUE)
+  Reconstruction L_d(x - Z_d.1) vs x: max dev=1.369e-13%
 
-── Table 5 (first 6 rows, first 10 cols) ──
-               
-1          <NA>
-2          <NA>
-3 FROM INDUSTRY
-4           101
-5           102
-6           103
-                                                                         
-1                                                                     USE
-2 Table 5. INDUSTRY BY INDUSTRY FLOW TABLE (DIRECT ALLOCATION OF IMPORTS)
-3                                                                    <NA>
-4                                    Sheep, grains, beef and dairy cattle
-5                                             Poultry and other livestock
-6                                                       Other agriculture
-                                                                  
-1                                 0101                        0102
-2 Sheep, grains, beef and dairy cattle Poultry and other livestock
-3                                 <NA>                        <NA>
-4                            3799.9962          361.17509999999999
-5                             110.0419          162.77379999999999
-6                   2718.1968999999999          831.83010000000002
-                                                              
-1               0103                0201                  0301
-2  Other agriculture         Aquaculture  Forestry and logging
-3               <NA>                <NA>                  <NA>
-4 572.74649999999997  4.1059000000000001               1.66E-2
-5 217.73830000000001 0.45229999999999998 6.7000000000000002E-3
-6 694.02840000000003  4.0552000000000001 4.8300000000000003E-2
-                               
-1                          0401
-2 Fishing, hunting and trapping
-3                          <NA>
-4           0.77190000000000003
-5            1.5229999999999999
-6           0.74839999999999995
-                                                                          
-1                                               0501                  0601
-2 Agriculture, forestry and fishing support services           Coal mining
-3                                               <NA>                  <NA>
-4                                 41.282899999999998                0.2387
-5                                 3.5998999999999999   0.14019999999999999
-6                                 6057.8434999999999 3.7600000000000001E-2
+════ SECTION 4 — DOMESTIC FINAL DEMAND & COMPOSITION ═══════
+  Component       total(T2)$m   domestic(T5)$m   dom.share
+    C           1284660          1102827      0.858
+    G            593514           584336      0.985
+    I            606308           509436      0.840
+    dI             6409             1679      0.262
+    X            644385           644385      1.000
 
-── Table 8 (first 6 rows, first 10 cols) ──
-          
-1     <NA>
-2     <NA>
-3 INDUSTRY
-4      101
-5      102
-6      103
-                                                                           
-1                                                                       USE
-2 Table 8. INDUSTRY BY INDUSTRY FLOW TABLE (INDIRECT ALLOCATION OF IMPORTS)
-3                                                                      <NA>
-4                                      Sheep, grains, beef and dairy cattle
-5                                               Poultry and other livestock
-6                                                         Other agriculture
-                                                                  
-1                                 0101                        0102
-2 Sheep, grains, beef and dairy cattle Poultry and other livestock
-3                                 <NA>                        <NA>
-4                   3807.3126999999999          362.65800000000002
-5                   110.41030000000001          163.10810000000001
-6                   2785.1417000000001          887.27790000000005
-                                                              
-1               0103                0201                  0301
-2  Other agriculture         Aquaculture  Forestry and logging
-3               <NA>                <NA>                  <NA>
-4 574.30650000000003  4.1059000000000001               1.66E-2
-5 218.71719999999999 0.45229999999999998 6.7000000000000002E-3
-6 774.49770000000001  4.0552000000000001 5.9799999999999999E-2
-                               
-1                          0401
-2 Fishing, hunting and trapping
-3                          <NA>
-4           0.77190000000000003
-5            1.5229999999999999
-6           0.74850000000000005
-                                                                          
-1                                               0501                  0601
-2 Agriculture, forestry and fishing support services           Coal mining
-3                                               <NA>                  <NA>
-4                                 41.282899999999998                0.2387
-5                                 3.5998999999999999   0.14019999999999999
-6                                 6059.8883999999998 3.7600000000000001E-2
+════ SECTION 4b — DISAGGREGATED STREAMS ════════════════════
+  Non-monetary gold export (BoP 2023-24, current prices) = 34230 $m
+  Export buckets ($m, dom.share):  rural_goods=61213(0.99)  nonrural_commodities=357869(1.00)  manufactured=35602(0.97)  services=153194(1.00)  all_other=36507(1.01)
+  Consumption split ($m, dom.share): rent=279480(0.998)  non_rent=1005180(0.820)
+  [param] gold_export_base=34230 -> 62% of product 2102 routed to all_other
 
-── SNA Data1 (first 12 rows, cols 1-6) ──
-                   
-1              <NA>
-2              Unit
-3       Series Type
-4         Data Type
-5         Frequency
-6  Collection Month
-7      Series Start
-8        Series End
-9           No. Obs
-10        Series ID
-11            22068
-12            22433
-                                                                                                    
-1  General government - National ;  Final consumption expenditure - Defence: Chain volume measures ;
-2                                                                                         $ Millions
-3                                                                                           Original
-4                                                                                            DERIVED
-5                                                                                             Annual
-6                                                                                                  6
-7                                                                                              22068
-8                                                                                              45444
-9                                                                                                 65
-10                                                                                         A2519327J
-11                                                                                              8963
-12                                                                                              8631
-                                                                                                        
-1  General government - National ;  Final consumption expenditure - Non-defence: Chain volume measures ;
-2                                                                                             $ Millions
-3                                                                                               Original
-4                                                                                                DERIVED
-5                                                                                                 Annual
-6                                                                                                      6
-7                                                                                                  22068
-8                                                                                                  45444
-9                                                                                                     65
-10                                                                                             A2519328K
-11                                                                                                  9413
-12                                                                                                  9640
-                                                                                          
-1  General government - National ;  Final consumption expenditure: Chain volume measures ;
-2                                                                               $ Millions
-3                                                                                 Original
-4                                                                                  DERIVED
-5                                                                                   Annual
-6                                                                                        6
-7                                                                                    22068
-8                                                                                    45444
-9                                                                                       65
-10                                                                               A2519329L
-11                                                                                   17224
-12                                                                                   17194
-                                                                                                 
-1  General government - State and local ;  Final consumption expenditure: Chain volume measures ;
-2                                                                                      $ Millions
-3                                                                                        Original
-4                                                                                         DERIVED
-5                                                                                          Annual
-6                                                                                               6
-7                                                                                           22068
-8                                                                                           45444
-9                                                                                              65
-10                                                                                      A2519330W
-11                                                                                          28548
-12                                                                                          30525
-                                                                               
-1  General government ;  Final consumption expenditure: Chain volume measures ;
-2                                                                    $ Millions
-3                                                                      Original
-4                                                                       DERIVED
-5                                                                        Annual
-6                                                                             6
-7                                                                         22068
-8                                                                         45444
-9                                                                            65
-10                                                                    A2420654T
-11                                                                        45640
-12                                                                        47314
+════ SECTION 5 — FORECAST FUNCTION ═════════════════════════
+  forecast_gva() and forecast_industry_gva() defined.
 
-════ SECTION 3 — PARSING IO TABLES ════════════════════════
+════ SECTION 5b — LINEAR MAPPING COEFFICIENTS ══════════════
+  Linearity check: max |beta·E − forecast_gva| = 5.821e-11 $m (should be ~0)
+  Coefficient matrices: industries 115 x 12, divisions 20 x 12
 
-  Parsing Table 5 (Z_d — domestic, direct allocation)...
+════ SECTION 6 — IN-SAMPLE VALIDATION ══════════════════════
+  Base-year totals -> published GVA:
+    aggregate err = -0.0000%   median|err| = 0.0000%   max|err| = 0.0004%   within 1% = 115/115
 
-  Parsing 'Table 5 (Z_d)'...
-  Dimensions: 135 × 127
-  Data starts at row 4, 115 industry rows
-  Column header row: 1
-  Industry cols: 115 (cols 3–117)
-  PI rows (11): Total Intermediate Use | Compensation of employees | Gross operating surplus mixed income | Taxes less subsidies on products | Other taxes less subsidies on production | Complementary imports | Competing imports | Australian Production
+════ SECTION 7 — READ 5204.0 ANNUAL SERIES ════════════════
+  Expenditure component columns (CVM / CP):
+    C    cvm col   7  cp col 135
+    G    cvm col   6  cp col 134
+    I    cvm col  37  cp col 165
+    dI   cvm col  42  cp col 170
+    X    cvm col  44  cp col 172
+    M    cvm col  45  cp col 173
+  Division CVM columns found: 20 / 20
+  Annual data spans FY-end 1960..2025 ; IO base = 2023-24
 
-  Parsing Table 8 (Z_total — indirect allocation)...
+════ SECTION 9 — BACKTEST (real GVA growth by division) ════
+  (recent window; 2023-24-calibrated coefficients — full series in backtest_results.csv)
+  FY 2017-18 (h=-6) : median|gap|=4.12pp  within2pp= 7/20  total model=-12.40% actual=-12.47%
+  FY 2018-19 (h=-5) : median|gap|=3.54pp  within2pp= 7/20  total model=-10.38% actual=-10.31%
+  FY 2019-20 (h=-4) [COVID] : median|gap|=5.01pp  within2pp= 4/20  total model=-11.11% actual=-10.13%
+  FY 2020-21 (h=-3) [COVID] : median|gap|=5.18pp  within2pp= 1/20  total model=-10.87% actual=-8.64%
+  FY 2021-22 (h=-2) : median|gap|=4.14pp  within2pp= 3/20  total model=-7.02% actual=-5.15%
+  FY 2022-23 (h=-1) : median|gap|=1.44pp  within2pp=13/20  total model=-2.50% actual=-1.58%
+  FY 2024-25 (h=+1) : median|gap|=1.65pp  within2pp=14/20  total model=+1.88% actual=+1.25%
 
-  Parsing 'Table 8 (Z_total)'...
-  Dimensions: 136 × 127
-  Data starts at row 4, 115 industry rows
-  Column header row: 1
-  Industry cols: 115 (cols 3–117)
-  PI rows (11): Total Intermediate Use | Compensation of employees | Gross operating surplus mixed income | Taxes less subsidies on products | Other taxes less subsidies on production | Complementary imports | Australian Production | Competing imports
+  Per-division annualised growth bias (model − actual, pp/yr; +ve = over-predicts):
+    B   Mining                  +3.83 pp/yr (n=3)
+    J   Info media/telecom      -3.83 pp/yr (n=3)
+    A   Agriculture             +3.29 pp/yr (n=3)
+    C   Manufacturing           +3.03 pp/yr (n=3)
+    I   Transport               -2.64 pp/yr (n=3)
+    G   Retail                  +2.14 pp/yr (n=3)
+    E   Construction            +1.53 pp/yr (n=3)
+    P   Education               +1.53 pp/yr (n=3)
+  [NOTE] Bias factors from 3 non-COVID year(s) within ±3y of base; treat as indicative.
 
-  Parsing Table 2 (use table — FD + primary inputs)...
+  Worked example — forecast_industry_gva() on latest-year actual expenditure:
+    FY 2024-25:  real GVA = 2558528 $m (2023-24 prices) | nominal GVA = 2608822 $m | implied deflator = 1.020
+    Division real growth vs 2023-24 (bias-corrected): top movers
+      Info media/telecom      +5.49%
+      Health                  +4.84%
+      Public admin            +4.68%
+      Agriculture             -1.61%
+      Manufacturing           -1.87%
+      Mining                  -2.95%
 
-  Parsing 'Table 2 (use/FD/PI)'...
-  Dimensions: 138 × 127
-  Data starts at row 4, 115 industry rows
-  Column header row: 1
-  Industry cols: 115 (cols 3–117)
-  PI rows (15): Total Intermediate Use | Compensation of employees | Gross operating surplus & mixed income | Gross operating surplus | Gross mixed income | Taxes less subsidies on products | Other taxes less subsidies on production | Complementary imports
+  Disaggregated exports — consistency and impact:
+    consistency: split-base vs aggregate-base total GVA diff = 0 $m
+    +$35787m commodity exports -> Mining GVA: +25032$m (split) vs +14530$m (aggregate-X)
 
-  Identifying final demand columns in Table 2...
-  Extra columns in Table 2:
-  Descriptive labels for post-industry columns:
-    col 118: 'Total Industry Uses | T4'
-    col 119: 'Households ; Final Consumption Expenditure | Q1'
-    col 120: 'General Government ; Final Consumption Expenditure | Q2'
-    col 121: 'Private ; Gross Fixed Capital Formation | Q3'
-    col 122: 'Public Corporations ; Gross Fixed Capital Formation | Q4'
-    col 123: 'General Government ; Gross Fixed Capial Formation | Q5'
-    col 124: 'Changes in Inventories | Q6'
-    col 125: 'Exports of Goods and Services | Q7'
-    col 126: 'Final Uses 
-(Q1 to Q7) | T5'
-    col 127: 'Total Supply | T6'
-  [OK]   C   : col 119 'Households ; Final Consumption Expenditure | Q1'
-  [OK]   G   : col 120 'General Government ; Final Consumption Expenditure | Q2'
-  [OK]   I   : col 121 'Private ; Gross Fixed Capital Formation | Q3'
-  [OK]   dI  : col 124 'Changes in Inventories | Q6'
-  [OK]   X   : col 125 'Exports of Goods and Services | Q7'
-  [WARN] M   : NOT FOUND
-  [INFO] GFCF: summing 3 columns (121,122,123)
+════ SECTION 9 — MARKET-PRICE COEFFICIENTS ═════════════════
+  rho (basic/market): C=0.932 rent=1.000 non_rent=0.915 G=1.000 I=0.939 X=0.977
+  GDP(market)=2680024 = sum GVA(basic) 2511352 + taxes on products 168672 (6.3%)
+  [OK] gva_mapping_eviews.prg
 
-  Aligning Table 2 rows → Table 5 industry order...
-  Matched 115 / 115 industries
-  FD totals: C=1200654 G=547236 I=562167 dI=17493 X=675053 M=0
-
-  Extracting primary inputs from Table 5...
-  Table 5 PI row names:
-    [ 1] 'Total Intermediate Use'
-    [ 2] 'Compensation of employees'
-    [ 3] 'Gross operating surplus mixed income'
-    [ 4] 'Taxes less subsidies on products'
-    [ 5] 'Other taxes less subsidies on production'
-    [ 6] 'Complementary imports'
-    [ 7] 'Competing imports'
-    [ 8] 'Australian Production'
-    [ 9] 'Value Added'
-    [10] 'Gross Domestic Product'
-    [11] '© Commonwealth of Australia 2025'
-  CoE row:      Compensation of employees
-  GOS row:      Gross operating surplus mixed income
-  Taxes row:    Other taxes less subsidies on production
-  Comp impts:   Complementary imports
-  Compet impts: Competing imports
-  Output row:   Australian Production
-  Table 5 PI column match: 115 / 115
-  GVA row (T2): Gross value added (P1+P2+P4)
-
-  Gross output: min=52, max=319986, sum=4751167 $m
-
-  Computing domestic content ratios (dom_share = x / total_supply)...
-  Total supply (T2 col 127): sum=5315325 $m, n_zero=0
-  dom_share: min=0.024  median=0.909  mean=0.783  max=1.000
-  Import-intensive sectors (dom_share < 0.5): 21
-    Processed seafood manufacturing                  dom_share=0.348
-    Textile manufacturing                            dom_share=0.328
-    Tanned leather, dressed fur and leather product  dom_share=0.203
-    Textile product manufacturing                    dom_share=0.393
-    Knitted product manufacturing                    dom_share=0.024
-    Clothing manufacturing                           dom_share=0.054
-    Footwear manufacturing                           dom_share=0.099
-    Petroleum and coal product manufacturing         dom_share=0.244
-    Human pharmaceutical and medicinal product manuf dom_share=0.383
-    Veterinary pharmaceutical and medicinal product  dom_share=0.229
-    Basic chemical manufacturing                     dom_share=0.481
-    Cleaning compounds and toiletry preparation manu dom_share=0.430
-    Natural rubber product manufacturing             dom_share=0.386
-    Ceramic product manufacturing                    dom_share=0.459
-    Motor vehicles and parts; other transport equipm dom_share=0.205
-    Professional, scientific, computer and electroni dom_share=0.203
-    Electrical equipment manufacturing               dom_share=0.293
-    Domestic appliance manufacturing                 dom_share=0.216
-    Specialised and other machinery and equipment ma dom_share=0.339
-    Other manufactured products                      dom_share=0.204
-    Internet service providers, internet publishing  dom_share=0.475
-
-════ SECTION 4 — A_d AND LEONTIEF INVERSE ══════════════════
-  det(I - A_d) = 0.00536933
-  A_d column sums: min=0.0646 max=0.7886 mean=0.4655
-  [OK]   All A_d col sums < 1
-  L_d diagonal:   min=1.0000 max=1.6955
-  [OK]   All L_d diagonal >= 1
-  L_d %*% f_d vs x: max dev=0.000%, median dev=0.000%
-  [OK]   Reconstruction exact (f_d = x - rowSums(Z_d) identity)
-  L_d %*% f_total (FD cols) vs x: median dev=11.1% [expected > 0 due to imports in FD]
-
-════ SECTION 5 — VALUE-ADDED COEFFICIENTS ══════════════════
-  VA range: [28, 163452] $m
-  v range:  [0.0740, 0.9220]
-  Imports/x range: [0.0021, 0.5475]
-  A_col + (VA+imp)/x check: max discrepancy = 0.0369
-  [WARN] 36 industries exceed 0.5% discrepancy:
-    Sheep, grains, beef and dairy cattle          A=0.4694 pi=0.5190 sum=0.9884
-    Poultry and other livestock                   A=0.4104 pi=0.5814 sum=0.9918
-    Other agriculture                             A=0.4023 pi=0.5858 sum=0.9881
-    Aquaculture                                   A=0.4431 pi=0.5436 sum=0.9867
-    Forestry and logging                          A=0.2706 pi=0.6989 sum=0.9695
-    Fishing, hunting and trapping                 A=0.3589 pi=0.6261 sum=0.9849
-    Agriculture, forestry and fishing support ser A=0.6713 pi=0.3197 sum=0.9910
-    Grain mill and cereal product manufacturing   A=0.7552 pi=0.2390 sum=0.9942
-    Beer manufacturing                            A=0.5456 pi=0.4179 sum=0.9635
-    Wine, spirits and tobacco                     A=0.6228 pi=0.3720 sum=0.9948
-    Textile manufacturing                         A=0.5058 pi=0.4890 sum=0.9948
-    Knitted product manufacturing                 A=0.4184 pi=0.5755 sum=0.9939
-    Footwear manufacturing                        A=0.3440 pi=0.6496 sum=0.9936
-    Pulp, paper and paperboard manufacturing      A=0.5920 pi=0.4022 sum=0.9943
-    Petroleum and coal product manufacturing      A=0.1959 pi=0.7833 sum=0.9792
-    Basic chemical manufacturing                  A=0.5233 pi=0.4717 sum=0.9950
-    Electricity generation                        A=0.7866 pi=0.2080 sum=0.9946
-    Water supply, sewerage and drainage services  A=0.3883 pi=0.6066 sum=0.9949
-    Construction services                         A=0.6085 pi=0.3853 sum=0.9938
-    Accommodation                                 A=0.4587 pi=0.5252 sum=0.9838
-    Food and beverage services                    A=0.4464 pi=0.5279 sum=0.9743
-    Road transport                                A=0.4305 pi=0.5533 sum=0.9838
-    Water, pipeline and other transport           A=0.4987 pi=0.4940 sum=0.9927
-    Air and space transport                       A=0.4175 pi=0.5758 sum=0.9933
-    Postal and courier pick-up and delivery servi A=0.5643 pi=0.4256 sum=0.9899
-    Telecommunication services                    A=0.5561 pi=0.4352 sum=0.9913
-    Finance                                       A=0.1966 pi=0.7902 sum=0.9869
-    Insurance and superannuation funds            A=0.6451 pi=0.3180 sum=0.9631
-    Rental and hiring services (except real estat A=0.6226 pi=0.3605 sum=0.9831
-    Imputed rent for owner-occupiers              A=0.1498 pi=0.8407 sum=0.9905
-    Actual rent for housing                       A=0.2658 pi=0.6982 sum=0.9640
-    Non-residential property operators and real e A=0.4523 pi=0.5376 sum=0.9899
-    Professional, scientific and technical servic A=0.4396 pi=0.5537 sum=0.9933
-    Building cleaning, pest control and other sup A=0.5052 pi=0.4782 sum=0.9834
-    Technical, vocational and tertiary education  A=0.2998 pi=0.6910 sum=0.9908
-    Personal services                             A=0.5021 pi=0.4926 sum=0.9947
-
-════ SECTION 6 — COMPOSITION VECTORS ══════════════════════
-  [WARN] M all-zero
-
-  Top 10 — Household Consumption (C):
-     1. Imputed rent for owner-occupiers                 0.1623 (16.2%)
-     2. Retail trade                                     0.1058 (10.6%)
-     3. Food and beverage services                       0.0714 (7.1%)
-     4. Actual rent for housing                          0.0477 (4.8%)
-     5. Insurance and superannuation funds               0.0459 (4.6%)
-     6. Health care services                             0.0452 (4.5%)
-     7. Wholesale trade                                  0.0421 (4.2%)
-     8. Air and space transport                          0.0271 (2.7%)
-     9. Finance                                          0.0258 (2.6%)
-    10. Motor vehicles and parts; other transport equipm 0.0253 (2.5%)
-
-  Top 10 — Government (G):
-     1. Public administration and regulatory services    0.2020 (20.2%)
-     2. Residential care and social assistance services  0.1802 (18.0%)
-     3. Health care services                             0.1657 (16.6%)
-     4. Primary and secondary education services (includ 0.1337 (13.4%)
-     5. Defence                                          0.0821 (8.2%)
-     6. Public order and safety                          0.0561 (5.6%)
-     7. Transport support services and storage           0.0408 (4.1%)
-     8. Technical, vocational and tertiary education ser 0.0389 (3.9%)
-     9. Human pharmaceutical and medicinal product manuf 0.0248 (2.5%)
-    10. Professional, scientific and technical services  0.0158 (1.6%)
-
-  Top 10 — GFCF (I):
-     1. Heavy and civil engineering construction         0.2397 (24.0%)
-     2. Residential building construction                0.2180 (21.8%)
-     3. Non-residential building construction            0.1412 (14.1%)
-     4. Professional, scientific and technical services  0.0618 (6.2%)
-     5. Computer systems design and related services     0.0520 (5.2%)
-     6. Motor vehicles and parts; other transport equipm 0.0513 (5.1%)
-     7. Specialised and other machinery and equipment ma 0.0490 (4.9%)
-     8. Wholesale trade                                  0.0343 (3.4%)
-     9. Non-residential property operators and real esta 0.0292 (2.9%)
-    10. Professional, scientific, computer and electroni 0.0290 (2.9%)
-
-  Top 10 — Inventories (dI):
-     1. Motor vehicles and parts; other transport equipm 0.1813 (18.1%)
-     2. Sheep, grains, beef and dairy cattle             0.1129 (11.3%)
-     3. Coal mining                                      0.0733 (7.3%)
-     4. Non-ferrous metal ore mining                     0.0589 (5.9%)
-     5. Iron ore mining                                  0.0546 (5.5%)
-     6. Specialised and other machinery and equipment ma 0.0453 (4.5%)
-     7. Professional, scientific, computer and electroni 0.0401 (4.0%)
-     8. Human pharmaceutical and medicinal product manuf 0.0380 (3.8%)
-     9. Meat and meat product manufacturing              0.0356 (3.6%)
-    10. Petroleum and coal product manufacturing         0.0329 (3.3%)
-
-  Top 10 — Exports (X):
-     1. Coal mining                                      0.1840 (18.4%)
-     2. Iron ore mining                                  0.1770 (17.7%)
-     3. Oil and gas extraction                           0.1563 (15.6%)
-     4. Basic non-ferrous metal manufacturing            0.0754 (7.5%)
-     5. Sheep, grains, beef and dairy cattle             0.0366 (3.7%)
-     6. Wholesale trade                                  0.0338 (3.4%)
-     7. Non-metallic mineral mining                      0.0296 (3.0%)
-     8. Non-ferrous metal ore mining                     0.0289 (2.9%)
-     9. Meat and meat product manufacturing              0.0232 (2.3%)
-    10. Technical, vocational and tertiary education ser 0.0215 (2.1%)
-
-  Top 10 — Imports (M):
-     1. Sheep, grains, beef and dairy cattle             0.0000 (0.0%)
-     2. Poultry and other livestock                      0.0000 (0.0%)
-     3. Other agriculture                                0.0000 (0.0%)
-     4. Aquaculture                                      0.0000 (0.0%)
-     5. Forestry and logging                             0.0000 (0.0%)
-     6. Fishing, hunting and trapping                    0.0000 (0.0%)
-     7. Agriculture, forestry and fishing support servic 0.0000 (0.0%)
-     8. Coal mining                                      0.0000 (0.0%)
-     9. Oil and gas extraction                           0.0000 (0.0%)
-    10. Iron ore mining                                  0.0000 (0.0%)
-
-════ SECTION 7 — FORECASTING FUNCTION ══════════════════════
-  [OK]   gdp_to_industry_gva() defined.
-
-════ SECTION 8 — 5204.0 EXPENDITURE VALIDATION ════════════
-  5204 Data1: 75 rows × 175 cols
-  Metadata labels: Unit | Series Type | Data Type | Frequency | Collection Month | Series Start | Series End | No. Obs | Series ID 
-  Data starts at row 11
-  2022-23 row index within data: 64
-  Full row index: 74, col1 value: '45078'
-  'Current prices' series found: 46
-    col 130: 'General government - National ;  Final consumption expenditure - Defence: Curren'
-    col 131: 'General government - National ;  Final consumption expenditure - Non-defence: Cu'
-    col 132: 'General government - National ;  Final consumption expenditure: Current prices ;'
-    col 133: 'General government - State and local ;  Final consumption expenditure: Current p'
-    col 134: 'General government ;  Final consumption expenditure: Current prices ;'
-    col 135: 'Households ;  Final consumption expenditure: Current prices ;'
-    col 136: 'All sectors ;  Final consumption expenditure: Current prices ;'
-    col 137: 'Private ;  Gross fixed capital formation - Dwellings - New and used: Current pri'
-    col 138: 'Private ;  Gross fixed capital formation - Dwellings - Alterations and additions'
-    col 139: 'Private ;  Gross fixed capital formation - Dwellings: Current prices ;'
-
-  5204.0 series columns found:
-    HH     col 135: 'Households ;  Final consumption expenditure: Current prices ;'
-    GG     col 134: 'General government ;  Final consumption expenditure: Current prices ;'
-    GFCF   col 165: 'All sectors ;  Gross fixed capital formation: Current prices ;'
-    Inv    col 170: 'Changes in inventories: Current prices ;'
-    Exp    col 172: 'Exports of goods and services: Current prices ;'
-    Imp    col 173: 'Imports of goods and services: Current prices ;'
-
-  2022-23 expenditure ($m):
-    C  = 1,292,455
-    G  = 547,236
-    I  = 598,061
-    dI = 17,475
-    X  = 688,074
-    M  = 575,789
-
-  IO table GDP:  2708856 $m  (using PI-row imports = 293747 $m)
-  5204.0 GDP:    2,567,512
-  Difference:    -5.51% of SNA GDP
-  [WARNING] >1%% gap — possible vintage mismatch
-
-  Running forecast with 2022-23 actuals...
-  [INFO] dom_share applied — import content removed by product.
-
-  Reconciliation:
-    sum(gva)      =      2441794 $m
-    C+G+I+dI+X-M =      2567512 $m
-    Gap           =      -125718 $m  (-4.897% of GDP)
-
-  Top 10 by GVA:
-  Industry                                              GVA($m)    Share
-  -----------------------------------------------------------------------
-  Imputed rent for owner-occupiers                       175949    7.21%
-  Professional, scientific and technical services        149266    6.11%
-  Finance                                                119843    4.91%
-  Retail trade                                           106993    4.38%
-  Health care services                                   103365    4.23%
-  Coal mining                                            103239    4.23%
-  Wholesale trade                                        103175    4.23%
-  Iron ore mining                                        100074    4.10%
-  Oil and gas extraction                                  98778    4.05%
-  Residential care and social assistance services         92594    3.79%
-
-════ SECTION 9 — VALIDATE AGAINST PUBLISHED GVA ══════════
-  Published total GVA: 2408297 $m
-  Implied total GVA:   2441794 $m
-  Industries |err|>1%: 93
-
-  Industry                                         Implied($m)     Pub($m)     %%Err
-  ----------------------------------------------------------------------------------
-  Sheep, grains, beef and dairy cattle                   31174       31402    -0.73%
-  Poultry and other livestock                             6284        5943     5.73% ***
-  Other agriculture                                      20220       19262     4.97% ***
-  Aquaculture                                             1354        1318     2.75% ***
-  Forestry and logging                                    2274        2316    -1.83% ***
-  Fishing, hunting and trapping                           1562        1521     2.68% ***
-  Agriculture, forestry and fishing support servic        4332        4313     0.45%
-  Coal mining                                           103239      102562     0.66%
-  Oil and gas extraction                                 98778      100964    -2.17% ***
-  Iron ore mining                                       100074       99659     0.42%
-  Non-ferrous metal ore mining                           17696       18285    -3.22% ***
-  Non-metallic mineral mining                            17708       17959    -1.40% ***
-  Exploration and mining support services                12175       12638    -3.66% ***
-  Meat and meat product manufacturing                     8412        8025     4.82% ***
-  Processed seafood manufacturing                          430         412     4.34% ***
-  Dairy product manufacturing                             3399        3193     6.46% ***
-  Fruit and vegetable product manufacturing               1463        1334     9.64% ***
-  Oils and fats manufacturing                              488         484     0.89%
-  Grain mill and cereal product manufacturing             1401        1370     2.28% ***
-  Bakery product manufacturing                            3682        3426     7.48% ***
-  Sugar and confectionery manufacturing                   3157        3103     1.73% ***
-  Other food product manufacturing                        4499        4677    -3.81% ***
-  Soft drinks, cordials and syrup manufacturing           1696        1527    11.06% ***
-  Beer manufacturing                                      2273        2135     6.46% ***
-  Wine, spirits and tobacco                               2318        2138     8.44% ***
-  Textile manufacturing                                    163         191   -14.52% ***
-  Tanned leather, dressed fur and leather product          196         261   -25.06% ***
-  Textile product manufacturing                           1387        1385     0.15%
-  Knitted product manufacturing                             37          28    32.92% ***
-  Clothing manufacturing                                   671         583    15.01% ***
-  Footwear manufacturing                                   159         205   -22.55% ***
-  Sawmill product manufacturing                           2000        2060    -2.91% ***
-  Other wood product manufacturing                        5695        5287     7.71% ***
-  Pulp, paper and paperboard manufacturing                 744         721     3.21% ***
-  Paper stationery and other converted paper produ        2042        1992     2.51% ***
-  Printing (including the reproduction of recorded        2382        2598    -8.30% ***
-  Petroleum and coal product manufacturing                3669        4553   -19.42% ***
-  Human pharmaceutical and medicinal product manuf        4110        3659    12.33% ***
-  Veterinary pharmaceutical and medicinal product          266         379   -29.82% ***
-  Basic chemical manufacturing                            5220        6115   -14.63% ***
-  Cleaning compounds and toiletry preparation manu        2254        2254    -0.01%
-  Polymer product manufacturing                           5627        5896    -4.56% ***
-  Natural rubber product manufacturing                     470         548   -14.16% ***
-  Glass and glass product manufacturing                   2126        1910    11.29% ***
-  Ceramic product manufacturing                            797         890   -10.47% ***
-  Cement, lime and ready-mixed concrete manufactur        3321        3313     0.24%
-  Plaster and concrete product manufacturing              1483        1621    -8.54% ***
-  Other non-metallic mineral product manufacturing        1020        1052    -3.03% ***
-  Iron and steel manufacturing                            3355        3583    -6.35% ***
-  Basic non-ferrous metal manufacturing                   4129        4082     1.14% ***
-  Forged iron and steel product manufacturing              485         545   -10.95% ***
-  Structural metal product manufacturing                  8760        8590     1.98% ***
-  Metal containers and other sheet metal product m        2960        2622    12.89% ***
-  Other fabricated metal product manufacturing            3692        3814    -3.19% ***
-  Motor vehicles and parts; other transport equipm        6181        5359    15.34% ***
-  Ships and boat manufacturing                            3519        3151    11.68% ***
-  Railway rolling stock manufacturing                     1701        1487    14.40% ***
-  Aircraft manufacturing                                  2848        2110    34.97% ***
-  Professional, scientific, computer and electroni        7866        7935    -0.87%
-  Electrical equipment manufacturing                      1963        2483   -20.94% ***
-  Domestic appliance manufacturing                         979         795    23.20% ***
-  Specialised and other machinery and equipment ma        8368        7352    13.81% ***
-  Furniture manufacturing                                 4111        2946    39.55% ***
-  Other manufactured products                             1739        1504    15.61% ***
-  Electricity generation                                  3692        3678     0.37%
-  Electricity transmission, distribution, on selli       16949       20600   -17.73% ***
-  Gas supply                                              2419        2403     0.66%
-  Water supply, sewerage and drainage services           13690       15067    -9.14% ***
-  Waste collection, treatment and disposal service        6151        6198    -0.75%
-  Residential building construction                      31778       24074    32.00% ***
-  Non-residential building construction                  19223       14773    30.12% ***
-  Heavy and civil engineering construction               42999       38102    12.85% ***
-  Construction services                                  71339       95295   -25.14% ***
-  Wholesale trade                                       103175       99305     3.90% ***
-  Retail trade                                          106993      106661     0.31%
-  Accommodation                                          11744       11112     5.69% ***
-  Food and beverage services                             49481       46380     6.69% ***
-  Road transport                                         34749       33721     3.05% ***
-  Rail transport                                         10007        9433     6.09% ***
-  Water, pipeline and other transport                     5146        5386    -4.46% ***
-  Air and space transport                                12280       11203     9.61% ***
-  Postal and courier pick-up and delivery service         6479        7101    -8.76% ***
-  Transport support services and storage                 40907       43240    -5.39% ***
-  Publishing (except internet and music publishing       11188       11094     0.85%
-  Motion picture and sound recording                      3140        3232    -2.84% ***
-  Broadcasting (except internet)                          4203        4163     0.95%
-  Internet service providers, internet publishing         9523        9863    -3.45% ***
-  Telecommunication services                             21383       22546    -5.16% ***
-  Library and other information services                  1677        1650     1.61% ***
-  Finance                                               119843      118431     1.19% ***
-  Insurance and superannuation funds                     20775       19614     5.92% ***
-  Auxiliary finance and insurance services               39262       38939     0.83%
-  Rental and hiring services (except real estate)        10167       10350    -1.77% ***
-  Imputed rent for owner-occupiers                      175949      163452     7.65% ***
-  Actual rent for housing                                47341       44234     7.02% ***
-  Non-residential property operators and real esta       53338       54255    -1.69% ***
-  Professional, scientific and technical services       149266      138760     7.57% ***
-  Computer systems design and related services           44627       44410     0.49%
-  Employment, travel agency and other administrati       73106       71779     1.85% ***
-  Building cleaning, pest control and other suppor       12850       12817     0.26%
-  Public administration and regulatory services          76045       76432    -0.51%
-  Defence                                                23472       24167    -2.88% ***
-  Public order and safety                                25689       25736    -0.18%
-  Primary and secondary education services (includ       65722       64885     1.29% ***
-  Technical, vocational and tertiary education ser       40088       39672     1.05% ***
-  Arts, sports, adult and other education services        9337        8842     5.59% ***
-  Health care services                                  103365      100502     2.85% ***
-  Residential care and social assistance services        92594       91356     1.36% ***
-  Heritage, creative and performing arts                  5149        5124     0.49%
-  Sports and recreation                                   9294        8645     7.51% ***
-  Gambling                                                5068        4823     5.07% ***
-  Automotive repair and maintenance                      10997       10779     2.02% ***
-  Other repair and maintenance                            7408        7349     0.80%
-  Personal services                                       7904        7452     6.06% ***
-  Other services                                         14243       13387     6.39% ***
-
-  [FAIL] 93 industries exceed 1% — likely vintage/coverage differences
-
-════ SECTION 10 — SAVING OUTPUTS ══════════════════════════
+════ SECTION 10 — SAVE OUTPUTS ═════════════════════════════
   [OK] io_model.rds
-  [OK] composition_vectors.csv
-  [OK] leontief_inverse.csv
   [OK] validation_results.csv
+  [OK] backtest_results.csv
+  [OK] bias_factors.csv
+  [OK] composition_vectors.csv
+  [OK] gva_mapping_industry.csv
+  [OK] gva_mapping_division.csv
+  [OK] gva_mapping_division_market.csv (market-price inputs)
+  [OK] gva_mapping_industry_market.csv
+  [OK] leontief_inverse.csv
 
-════ FINAL SUMMARY ══════════════════════════════════════════
-  Industries (n):            115
-  A_d / L_d dimensions:      115 × 115
-  A_d col sum check:         PASS
-  L_d diagonal check:        PASS
-  Max reconstruction error:  0.000%
-  GVA validation:            FAIL (22/115 within 1%)
-  Implied vs Published GVA:  +1.39% (2441794 vs 2408297 $m)
-  IO table vs SNA (vintage): -5.505% of SNA GDP
-
-════ SECTION 11 — GHOSH SUPPLY-SIDE MODEL ══════════════════
-
-  Building Ghosh allocation matrix B...
-  B row sums: min=0.0000  max=0.9684  mean=0.4766
-  Inverting (I - B) for Ghosh inverse G...
-  G diagonal: min=1.0000  max=1.6955
-  Ghosh reconstruction (v' G vs x): max=4.623%  median=0.917%
-
-  Petroleum product row(s) matched: Oil and gas extraction, Petroleum and coal product manufacturing
-  Total imported refined petroleum (Z_m row sum): $55739 m
-  As share of total competing imports:            19.0%
-
-  [Diagnostic] Top 20 industries by imported refined petroleum use ($m):
-    Industry                                           Petrol imp % of total
-    Petroleum and coal product manufacturing                 9639    17.3%
-    Road transport                                           7579    13.6%
-    Air and space transport                                  6275    11.3%
-    Coal mining                                              4085     7.3%
-    Iron ore mining                                          3819     6.9%
-    Construction services                                    2693     4.8%
-    Sheep, grains, beef and dairy cattle                     1686     3.0%
-    Non-ferrous metal ore mining                             1665     3.0%
-    Residential building construction                        1283     2.3%
-    Other agriculture                                        1239     2.2%
-    Heavy and civil engineering construction                 1102     2.0%
-    Telecommunication services                                856     1.5%
-    Forestry and logging                                      817     1.5%
-    Wholesale trade                                           733     1.3%
-    Postal and courier pick-up and delivery service           727     1.3%
-    Water supply, sewerage and drainage services              661     1.2%
-    Professional, scientific and technical services           613     1.1%
-    Rail transport                                            599     1.1%
-    Non-residential building construction                     525     0.9%
-    Basic non-ferrous metal manufacturing                     525     0.9%
-
-  Running refined petroleum import shock (20% reduction)...
-  Import shock size: $11148 m (3.8% of total competing imports)
-  Total GVA impact:  $-8593 m
-  As % of total GVA: -0.36%
-
-  Industry                                           Base GVA     Δ GVA    % chg
-  --------------------------------------------------------------------------------
-  [Top 20 most affected]
-  Road transport                                        32995       -785   -2.38%
-  Coal mining                                          102053       -746   -0.73%
-  Iron ore mining                                       99039       -722   -0.73%
-  Air and space transport                               11080       -471   -4.25%
-  Petroleum and coal product manufacturing               4447       -465  -10.46%
-  Construction services                                 93987       -457   -0.49%
-  Wholesale trade                                       98694       -293   -0.30%
-  Sheep, grains, beef and dairy cattle                  30833       -246   -0.80%
-  Professional, scientific and technical services      137082       -233   -0.17%
-  Retail trade                                         105913       -224   -0.21%
-  Heavy and civil engineering construction              37724       -192   -0.51%
-  Other agriculture                                     18923       -181   -0.96%
-  Transport support services and storage                42800       -166   -0.39%
-  Oil and gas extraction                               100577       -147   -0.15%
-  Non-ferrous metal ore mining                          18105       -147   -0.81%
-  Residential building construction                     23798       -142   -0.60%
-  Public administration and regulatory services         75949       -120   -0.16%
-  Health care services                                 100086       -114   -0.11%
-  Telecommunication services                            22193       -112   -0.50%
-  Defence                                               23997       -100   -0.42%
-
-  [OK] oil_shock_ghosh.csv
-  [OK] ghosh_inverse.csv
-  [OK] io_model.rds (updated with G, B, primary_inputs)
+════ SUMMARY ═══════════════════════════════════════════════
+  Industries: 115  |  In-sample GVA within 1%: 115/115  |  agg err -0.000%
+  Backtest median|gap| (post-base yrs 2024-25): 1.65 pp

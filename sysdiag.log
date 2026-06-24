@@ -1,4 +1,0 @@
-before
-ret: hello 
-after
-exit 0
