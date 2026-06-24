@@ -46,6 +46,7 @@ A numerical check in the build confirms `β·E` reproduces the full model to ~1e
 | Expenditure on GDP | 5204.0 Table 2 | real (chain-volume) & nominal expenditure aggregates |
 | GVA by industry | 5204.0 Table 5 | actual real GVA by division (validation/backtest) |
 | Balance of Payments | 5302.0 Table 6 | non-monetary gold exports (export-split concordance) |
+| Labour Account | 6150.0.55.003 | base-year employment & hours by industry (employment mapping) |
 
 Base year = **2023-24**, which is also the chain-volume reference year, so real levels need no
 rebasing and base-year modelled GVA matches ABS exactly.
@@ -187,7 +188,41 @@ Notes:
 
 ---
 
-## 8. Optional bias correction
+## 8. Industry employment & hours (from GVA + your aggregates)
+
+Given your **aggregate** employment and total-hours forecasts, the industry GVA forecasts
+distribute them across industries via base-year labour productivity. Two reconciled steps —
+GVA sets the mix, your aggregates are the control totals:
+
+$$
+\text{hours}_i = \text{HOURS}_{\text{agg}}\cdot\frac{\text{GVA}_i/p_i}{\sum_j \text{GVA}_j/p_j},
+\qquad
+\text{persons}_i = \text{EMP}_{\text{agg}}\cdot\frac{\text{hours}_i/h_i}{\sum_j \text{hours}_j/h_j}
+$$
+
+with base-year **productivity** $p_i=\text{GVA}_i/\text{hours}_i$ and **hours per worker**
+$h_i=\text{hours}_i/\text{persons}_i$. Both aggregates are hit exactly, and the base year
+reproduces itself.
+
+- Base-year labour by division (ABS **Labour Account 6150.0.55.003**, FY2023-24) and the derived
+  productivity / hours-per-worker / intensities are in
+  [`outputs/employment_mapping.csv`](outputs/employment_mapping.csv). Productivity spans
+  ~\$48/hr (accommodation & food) to ~\$634/hr (mining); hours/worker from ~1,115 (accommodation,
+  heavy part-time) to ~2,100 (mining). **Ownership of dwellings is excluded** (no labour).
+- A ready-to-run [`outputs/employment_eviews.prg`](outputs/employment_eviews.prg) implements both
+  steps — run it *after* `gva_mapping_eviews.prg`, with `HOURS_AGG` and `EMP_AGG` set to your
+  aggregate forecasts. It outputs `HOURS_<div>` and `EMP_<div>` for all 19 divisions.
+
+The `hours_intensity` / `emp_intensity` columns are the **constant-coefficient** alternative
+(`hours_i = intensity_i · GVA_i`) if you don't want the aggregate reconciliation — simpler, but
+it won't hit your control totals.
+
+**Caveat:** base-year productivity and hours-per-worker are held fixed by industry, so each
+industry's hours move 1:1 with its GVA and economy-wide productivity enters only through the
+aggregate scaling. Industry-specific productivity *trends* (mining vs services diverge a lot)
+would need an extra assumption per industry.
+
+## 9. Optional bias correction
 
 The fixed-coefficient model **over-predicts real GVA growth by ~1 pp/year** in aggregate
 (it holds base-year import content fixed, and single deflation forces GVA growth = output
@@ -198,7 +233,7 @@ With only a few post-base years these are indicative and will firm up with new v
 
 ---
 
-## 9. Validation
+## 10. Validation
 
 - **In-sample (base year): exact** — 115/115 industries within 1% of published GVA
   (aggregate error +0.000%); base-year division GVA matches ABS 2023-24 to +0.0%.
@@ -208,7 +243,7 @@ With only a few post-base years these are indicative and will firm up with new v
 
 ---
 
-## 10. Caveats
+## 11. Caveats
 
 - **Fixed coefficients** ($\mathbf{A}_d$, $\varphi_k$, $s_k$, $v_j$) — a short-run, fixed-
   structure projection; accuracy degrades for years far from 2023-24.
@@ -220,7 +255,7 @@ With only a few post-base years these are indicative and will firm up with new v
 
 ---
 
-## 11. Reproducing
+## 12. Reproducing
 
 ```
 Rscript build_io_model.R

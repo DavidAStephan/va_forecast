@@ -638,6 +638,69 @@ writeLines(prg, "outputs/gva_mapping_eviews.prg")
 cat("  [OK] gva_mapping_eviews.prg\n")
 
 # ============================================================
+# SECTION 9c — EMPLOYMENT & HOURS BY INDUSTRY
+# ============================================================
+# Industry GVA gives the cross-industry distribution; your aggregate hours and
+# employment forecasts are the control totals; base-year labour productivity links
+# them. Two-step reconciled allocation:
+#   hours_i  = HOURS_agg * (GVA_i / p_i) / sum_j(GVA_j / p_j)        [p = GVA/hour]
+#   persons_i= EMP_agg   * (hours_i / h_i) / sum_j(hours_j / h_j)    [h = hours/worker]
+# Base-year labour by ANZSIC division: ABS Labour Account 6150.0.55.003, FY2023-24
+# (persons '000, hours '000/yr). Override `lab` with your own base if preferred.
+# Ownership of dwellings uses no labour and is excluded.
+cat("\n════ SECTION 9c — EMPLOYMENT & HOURS ═══════════════════════\n")
+lab <- read.csv(text = "division,persons_000,hours_000
+A,432.5,807303
+B,220.0,461872
+C,916.6,1586997
+D,137.1,251821
+E,1242.4,2244721
+F,596.8,1039204
+G,1480.7,1903502
+H,1204.1,1342025
+I,697.7,1211321
+J,207.5,349789
+K,505.8,864246
+L,290.4,494736
+M,1270.9,2146773
+N,952.8,1179429
+O,827.7,1354563
+P,1215.2,1740322
+Q,2319.7,3224892
+R,285.4,353635
+S,544.4,862571", stringsAsFactors = FALSE)
+base_gva_div <- agg_div(as.numeric(total_va))                 # basic-price GVA by division
+lab$gva              <- base_gva_div[lab$division]
+lab$gva_per_hour     <- lab$gva * 1000 / lab$hours_000        # $ per hour
+lab$hours_per_worker <- lab$hours_000 / lab$persons_000       # hours/worker/yr
+lab$hours_intensity  <- lab$hours_000 / lab$gva               # '000 hours per $m GVA
+lab$emp_intensity    <- lab$persons_000 / lab$gva             # '000 persons per $m GVA
+write.csv(lab, "outputs/employment_mapping.csv", row.names = FALSE)
+cat("  [OK] employment_mapping.csv\n")
+cat(sprintf("  Base-year: employment=%.0f'000  hours=%.0f'000  GVA/hour $%.0f–$%.0f\n",
+            sum(lab$persons_000), sum(lab$hours_000),
+            min(lab$gva_per_hour), max(lab$gva_per_hour)))
+
+# EViews program: industry hours & persons (run after the GVA program)
+gva_nm <- setNames(paste0("GVA_", substr(gsub("[^A-Za-z0-9]", "_",
+            toupper(div_names[lab$division])), 1, 20)), lab$division)
+D <- lab$division
+ep <- c("' EViews: industry HOURS and PERSONS from GVA + your aggregate forecasts.",
+        "' Run AFTER gva_mapping_eviews.prg (needs GVA_* series). Provide HOURS_AGG",
+        "' (total hours) and EMP_AGG (total employment). Base-year labour: ABS Labour",
+        "' Account 6150.0.55.003 FY2023-24; ownership of dwellings excluded (no labour).", "",
+        "' Step 1 — distribute hours via GVA/productivity, scale to HOURS_AGG",
+        sprintf("genr HH_%s = %.6f*%s", D, lab$hours_intensity, gva_nm[D]),
+        paste0("genr HH_SUM = ", paste(sprintf("HH_%s", D), collapse = " + ")),
+        sprintf("genr HOURS_%s = HOURS_AGG*HH_%s/HH_SUM", D, D), "",
+        "' Step 2 — convert hours to persons via base hours/worker, scale to EMP_AGG",
+        sprintf("genr EE_%s = HOURS_%s/%.3f", D, D, lab$hours_per_worker),
+        paste0("genr EE_SUM = ", paste(sprintf("EE_%s", D), collapse = " + ")),
+        sprintf("genr EMP_%s = EMP_AGG*EE_%s/EE_SUM", D, D))
+writeLines(ep, "outputs/employment_eviews.prg")
+cat("  [OK] employment_eviews.prg\n")
+
+# ============================================================
 # SECTION 10 — SAVE OUTPUTS
 # ============================================================
 cat("\n════ SECTION 10 — SAVE OUTPUTS ═════════════════════════════\n")
@@ -650,7 +713,7 @@ io_model <- list(
   gold_export_base = gold_export_base, gold_share_2102 = gold_share_2102,
   industry_codes = industry_codes, industry_names = industry_names,
   division = division, div_names = div_names, bias_annual = bias_annual,
-  rho_basic_to_market = rho, prod_tax_wedge = prod_tax_wedge,
+  rho_basic_to_market = rho, prod_tax_wedge = prod_tax_wedge, labour = lab,
   agg_div = agg_div, assemble_fd = assemble_fd, forecast_gva = forecast_gva,
   forecast_industry_gva = forecast_industry_gva)
 # Rebind the saved functions to a self-contained environment so io_model.rds
