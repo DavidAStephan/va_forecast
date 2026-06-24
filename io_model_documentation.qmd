@@ -15,6 +15,10 @@ format:
     margin-top: 2.5cm
     margin-bottom: 2.5cm
     fontsize: 11pt
+  docx:
+    toc: true
+    toc-depth: 3
+    number-sections: true
 execute:
   enabled: false
 ---
