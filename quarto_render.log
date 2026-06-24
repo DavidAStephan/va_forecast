@@ -1,17 +1,0 @@
-
-
-processing file: io_model_documentation.qmd
-  |                                                                              |                                                                      |   0%  |                                                                              |..........                                                            |  14%
-  ordinary text without R code
-
-  |                                                                              |....................                                                  |  29%
-label: setup
-
-
-Quitting from lines 26-30 (io_model_documentation.qmd) 
-
-Error in isFALSE(options$results) : 
-  The function xfun::isFALSE() has been deprecated. Please update the possibly outdated package(s): knitr 1.40, rmarkdown 2.16. You may see https://yihui.org/en/2023/02/xfun-isfalse/ for more info.
-Calls: .main ... process_group.block -> call_block -> fix_options -> isFALSE
-Execution halted
-exit 1

@@ -1,0 +1,21 @@
+"division","division_name","bias_annual_pp","n_years"
+"A","Agriculture",3.295,3
+"B","Mining",3.835,3
+"C","Manufacturing",3.03,3
+"D","Electricity/gas/water",1.195,3
+"E","Construction",1.534,3
+"F","Wholesale",0.637,3
+"G","Retail",2.141,3
+"H","Accommodation/food",-0.385,3
+"I","Transport",-2.64,3
+"J","Info media/telecom",-3.829,3
+"K","Finance/insurance",1.407,3
+"L","Rental/real estate",1.41,3
+"M","Professional",-0.449,3
+"N","Administrative",0.261,3
+"O","Public admin",-0.349,3
+"P","Education",1.528,3
+"Q","Health",-1.124,3
+"R","Arts/rec",-1.386,3
+"S","Other services",-0.607,3
+"OD","Ownership of dwellings",0.913,3
