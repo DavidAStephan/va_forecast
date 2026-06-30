@@ -324,22 +324,27 @@ cat("\n════ SECTION 5 — FORECAST FUNCTION ═════════�
 #   exports     -> any of rural_goods, nonrural_commodities, manufactured, services, all_other
 #   consumption -> rent, non_rent
 # Splits override their aggregate when present; otherwise the aggregate is used.
-assemble_fd <- function(E) {
+# intensity: import-penetration index (1 = base year). Each category's import share
+#   (1 - domestic share) is scaled by `intensity`, so a forecast with rising imports
+#   (intensity > 1) leaks more demand abroad and yields less domestic GVA.
+assemble_fd <- function(E, intensity = 1) {
+  ds <- function(s) 1 - pmin(1, intensity * (1 - s))     # import-adjusted domestic share
   fd <- rep(0, n_ind)
-  for (k in c("G", "I", "dI")) if (!is.null(E[[k]])) fd <- fd + E[[k]] * dom_share_cat[k] * phi[[k]]
+  for (k in c("G", "I", "dI")) if (!is.null(E[[k]])) fd <- fd + E[[k]] * ds(dom_share_cat[k]) * phi[[k]]
   if (any(c("rent", "non_rent") %in% names(E))) {
-    for (b in c("rent", "non_rent")) if (!is.null(E[[b]])) fd <- fd + E[[b]] * sC[b] * phi_C[, b]
-  } else if (!is.null(E[["C"]])) fd <- fd + E[["C"]] * dom_share_cat["C"] * phi[["C"]]
+    for (b in c("rent", "non_rent")) if (!is.null(E[[b]])) fd <- fd + E[[b]] * ds(sC[b]) * phi_C[, b]
+  } else if (!is.null(E[["C"]])) fd <- fd + E[["C"]] * ds(dom_share_cat["C"]) * phi[["C"]]
   if (any(xlev %in% names(E))) {
-    for (b in xlev) if (!is.null(E[[b]])) fd <- fd + E[[b]] * sX[b] * phi_X[, b]
-  } else if (!is.null(E[["X"]])) fd <- fd + E[["X"]] * dom_share_cat["X"] * phi[["X"]]
+    for (b in xlev) if (!is.null(E[[b]])) fd <- fd + E[[b]] * ds(sX[b]) * phi_X[, b]
+  } else if (!is.null(E[["X"]])) fd <- fd + E[["X"]] * ds(dom_share_cat["X"]) * phi[["X"]]
   fd
 }
 # E: named list of TOTAL (incl-import) expenditure levels (aggregate and/or splits).
 #    For real GVA supply real levels in 2023-24 prices; for nominal, nominal levels.
 # bias: optional per-industry multiplicative correction (default 1 = none).
-forecast_gva <- function(E, bias = rep(1, n_ind)) {
-  x_hat <- as.numeric(L_d %*% assemble_fd(E))
+# intensity: import-penetration index relative to the base year (default 1).
+forecast_gva <- function(E, bias = rep(1, n_ind), intensity = 1) {
+  x_hat <- as.numeric(L_d %*% assemble_fd(E, intensity))
   list(x = x_hat, gva = bias * v * x_hat)
 }
 
@@ -489,6 +494,21 @@ years_all <- sort(intersect(exp_rd$fy_end, gva_rd$fy_end))
 cat(sprintf("  Annual data spans FY-end %d..%d ; IO base = %s\n",
             min(years_all), max(years_all), base_lbl))
 
+# Import-penetration index: M / final demand (real, CVM), relative to the base year.
+# Lets the domestic shares move with the data instead of being frozen at the base.
+penet <- function(fy, cols) {
+  fd <- sum(sapply(c("C", "G", "I", "dI", "X"), function(k) val_at(exp_rd, cols[k], fy)))
+  val_at(exp_rd, cols["M"], fy) / fd
+}
+penet0      <- penet(base_fy, exp_col$cvm)                       # real (CVM) base penetration
+penet0_cp   <- penet(base_fy, exp_col$cp)                        # nominal base (for market-price EViews)
+imp_index   <- function(fy) penet(fy, exp_col$cvm) / penet0      # intensity for forecast_gva()
+penet_tbl   <- data.frame(fy_end = years_all,
+                          penetration = sapply(years_all, function(f) penet(f, exp_col$cvm)),
+                          import_index = sapply(years_all, function(f) imp_index(f)))
+cat(sprintf("  Import penetration (real M/FD): base %s = %.4f ; latest = %.4f (index %.4f)\n",
+            base_lbl, penet0, tail(penet_tbl$penetration, 1), tail(penet_tbl$import_index, 1)))
+
 # ============================================================
 # SECTION 8 — BACKTEST: modelled vs actual real GVA growth
 # ============================================================
@@ -509,14 +529,19 @@ for (fy in test_years) {
   if (any(is.na(rr))) next
   realE <- as.list(cat_tot); for (k in names(rr)) realE[[k]] <- cat_tot[k] * rr[k]
   model_div <- agg_div(forecast_gva(realE)$gva); actual_div <- div_actual(fy)
+  phi_t     <- imp_index(fy)                                   # import-penetration index for fy
+  model_div_adj <- agg_div(forecast_gva(realE, intensity = phi_t)$gva)
   g_model  <- model_div / base_div_model - 1
+  g_model_adj <- model_div_adj / base_div_model - 1
   g_actual <- actual_div / base_div_actual - 1
   tot_model[as.character(fy)]  <- sum(model_div)  / sum(base_div_model)  - 1
   tot_actual[as.character(fy)] <- sum(actual_div) / sum(base_div_actual) - 1
   bt_rows[[as.character(fy)]] <- data.frame(
     fy_end = fy, division = names(div_names), horizon = fy - base_fy,
-    g_model = g_model * 100, g_actual = g_actual * 100,
-    gap_pp = (g_model - g_actual) * 100, row.names = NULL)
+    import_index = phi_t,
+    g_model = g_model * 100, g_model_adj = g_model_adj * 100, g_actual = g_actual * 100,
+    gap_pp = (g_model - g_actual) * 100, gap_pp_adj = (g_model_adj - g_actual) * 100,
+    row.names = NULL)
 }
 backtest <- do.call(rbind, bt_rows)
 # Print only a recent window; distant years carry large coefficient drift (full table -> CSV).
@@ -525,9 +550,9 @@ for (fy in sort(test_years)) {
   if (abs(fy - base_fy) > 6) next
   sub <- backtest[backtest$fy_end == fy, ]; if (!nrow(sub)) next
   tag <- if (fy %in% covid_fy) " [COVID]" else ""
-  cat(sprintf("  FY %d-%02d (h=%+d)%s : median|gap|=%.2fpp  within2pp=%2d/20  total model=%+.2f%% actual=%+.2f%%\n",
-      fy - 1, fy %% 100, fy - base_fy, tag, median(abs(sub$gap_pp)), sum(abs(sub$gap_pp) < 2),
-      tot_model[as.character(fy)] * 100, tot_actual[as.character(fy)] * 100))
+  cat(sprintf("  FY %d-%02d (h=%+d)%s : median|gap|=%.2fpp (imp-adj %.2fpp)  within2pp=%2d/20  total model=%+.2f%% actual=%+.2f%%\n",
+      fy - 1, fy %% 100, fy - base_fy, tag, median(abs(sub$gap_pp)), median(abs(sub$gap_pp_adj)),
+      sum(abs(sub$gap_pp) < 2), tot_model[as.character(fy)] * 100, tot_actual[as.character(fy)] * 100))
 }
 
 # ── Per-division bias: slope of cumulative gap vs horizon (regression through origin) ──
@@ -700,6 +725,29 @@ ep <- c("' EViews: industry HOURS and PERSONS from GVA + your aggregate forecast
 writeLines(ep, "outputs/employment_eviews.prg")
 cat("  [OK] employment_eviews.prg\n")
 
+# ── Import-intensity adjustment (optional): make domestic shares move with the data ──
+write.csv(penet_tbl, "outputs/import_intensity.csv", row.names = FALSE)
+cat("  [OK] import_intensity.csv\n")
+imp_map <- c(non_rent = "NONRENT", G = "GOV", I = "INV", dI = "DINV", rural_goods = "X_RURAL",
+             nonrural_commodities = "X_COMM", manufactured = "X_MANUF", services = "X_SERV",
+             all_other = "X_OTHER")
+s_of <- c(non_rent = as.numeric(sC["non_rent"]), G = as.numeric(dom_share_cat["G"]),
+          I = as.numeric(dom_share_cat["I"]), dI = as.numeric(dom_share_cat["dI"]),
+          rural_goods = as.numeric(sX["rural_goods"]), nonrural_commodities = as.numeric(sX["nonrural_commodities"]),
+          manufactured = as.numeric(sX["manufactured"]), services = as.numeric(sX["services"]),
+          all_other = as.numeric(sX["all_other"]))
+m_of <- 1 - s_of
+ia <- c("' OPTIONAL import-intensity adjustment — run BEFORE gva_mapping_eviews.prg.",
+        "' Scales import-heavy drivers in place so domestic content tracks your import",
+        "' forecast (frozen at base if you skip this). Provide M_AGG (imports forecast).",
+        sprintf("' PHI = import penetration index (1 at the %s base; >1 => imports rising).", base_lbl),
+        sprintf("genr PHI = (M_AGG/(RENT+NONRENT+GOV+INV+DINV+X_RURAL+X_COMM+X_MANUF+X_SERV+X_OTHER)) / %.4f", penet0_cp),
+        "' adjusted drivers (rent, government, exports barely move — near-100% domestic):")
+for (k in names(imp_map)) if (m_of[k] > 0.005)
+  ia <- c(ia, sprintf("genr %s = %s * (1 - PHI*%.4f)/%.4f", imp_map[k], imp_map[k], m_of[k], s_of[k]))
+writeLines(ia, "outputs/import_adjust.prg")
+cat("  [OK] import_adjust.prg\n")
+
 # ============================================================
 # SECTION 10 — SAVE OUTPUTS
 # ============================================================
@@ -714,6 +762,7 @@ io_model <- list(
   industry_codes = industry_codes, industry_names = industry_names,
   division = division, div_names = div_names, bias_annual = bias_annual,
   rho_basic_to_market = rho, prod_tax_wedge = prod_tax_wedge, labour = lab,
+  penetration = penet_tbl, penet0 = penet0, penet0_cp = penet0_cp,
   agg_div = agg_div, assemble_fd = assemble_fd, forecast_gva = forecast_gva,
   forecast_industry_gva = forecast_industry_gva)
 # Rebind the saved functions to a self-contained environment so io_model.rds

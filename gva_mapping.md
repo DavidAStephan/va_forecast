@@ -222,7 +222,29 @@ industry's hours move 1:1 with its GVA and economy-wide productivity enters only
 aggregate scaling. Industry-specific productivity *trends* (mining vs services diverge a lot)
 would need an extra assumption per industry.
 
-## 9. Optional bias correction
+## 9. Optional: import-intensity adjustment (imports move with the data)
+
+By default the domestic shares $s_k$ are frozen at the base year, so **imports are netted out
+at base-year intensity** — there is no separate `M` term because imports generate no domestic
+GVA (imported final goods are stripped by $s_k<1$; imported intermediates never enter the
+domestic Leontief inverse). To let import penetration **track the data or your `M` forecast**
+instead of staying frozen, each category's import share is scaled by an index
+$\Phi = (M/\text{FD})_t / (M/\text{FD})_{\text{base}}$:
+
+$$s_k(\Phi) = 1 - \min\!\big(1,\; \Phi\,(1-s_k)\big), \qquad \Phi>1 \Rightarrow \text{imports rising} \Rightarrow \text{less domestic GVA}.$$
+
+- **In R:** `forecast_gva(E, intensity = Φ)` (e.g. `Φ = 1.10` lowers total GVA ~1%).
+- **In EViews:** run [`outputs/import_adjust.prg`](outputs/import_adjust.prg) **before**
+  `gva_mapping_eviews.prg`. It computes `PHI` from your `M_AGG` and rescales the import-heavy
+  drivers in place (non-rent, investment, inventories; rent/government/exports barely move —
+  they're ~100% domestic). Base penetration $M/\text{FD}=0.184$;
+  [`outputs/import_intensity.csv`](outputs/import_intensity.csv) has the historical index.
+- **Effect:** the backtest is barely changed for recent years (penetration has been flat,
+  ~0.184) but the COVID era improves (2021-22 division gap 4.1 → 3.6 pp). The real value is
+  letting your forward `M` forecast feed through, rather than fixing the recent gap (which is
+  mostly single-deflation, not import intensity).
+
+## 10. Optional bias correction
 
 The fixed-coefficient model **over-predicts real GVA growth by ~1 pp/year** in aggregate
 (it holds base-year import content fixed, and single deflation forces GVA growth = output
@@ -233,7 +255,7 @@ With only a few post-base years these are indicative and will firm up with new v
 
 ---
 
-## 10. Validation
+## 11. Validation
 
 - **In-sample (base year): exact** — 115/115 industries within 1% of published GVA
   (aggregate error +0.000%); base-year division GVA matches ABS 2023-24 to +0.0%.
@@ -243,7 +265,7 @@ With only a few post-base years these are indicative and will firm up with new v
 
 ---
 
-## 11. Caveats
+## 12. Caveats
 
 - **Fixed coefficients** ($\mathbf{A}_d$, $\varphi_k$, $s_k$, $v_j$) — a short-run, fixed-
   structure projection; accuracy degrades for years far from 2023-24.
@@ -255,7 +277,7 @@ With only a few post-base years these are indicative and will firm up with new v
 
 ---
 
-## 12. Reproducing
+## 13. Reproducing
 
 ```
 Rscript build_io_model.R

@@ -55,16 +55,17 @@ NULL
     M    cvm col  45  cp col 173
   Division CVM columns found: 20 / 20
   Annual data spans FY-end 1960..2025 ; IO base = 2023-24
+  Import penetration (real M/FD): base 2023-24 = 0.1838 ; latest = 0.1863 (index 1.0134)
 
 ════ SECTION 9 — BACKTEST (real GVA growth by division) ════
   (recent window; 2023-24-calibrated coefficients — full series in backtest_results.csv)
-  FY 2017-18 (h=-6) : median|gap|=4.12pp  within2pp= 7/20  total model=-12.40% actual=-12.47%
-  FY 2018-19 (h=-5) : median|gap|=3.54pp  within2pp= 7/20  total model=-10.38% actual=-10.31%
-  FY 2019-20 (h=-4) [COVID] : median|gap|=5.01pp  within2pp= 4/20  total model=-11.11% actual=-10.13%
-  FY 2020-21 (h=-3) [COVID] : median|gap|=5.18pp  within2pp= 1/20  total model=-10.87% actual=-8.64%
-  FY 2021-22 (h=-2) : median|gap|=4.14pp  within2pp= 3/20  total model=-7.02% actual=-5.15%
-  FY 2022-23 (h=-1) : median|gap|=1.44pp  within2pp=13/20  total model=-2.50% actual=-1.58%
-  FY 2024-25 (h=+1) : median|gap|=1.65pp  within2pp=14/20  total model=+1.88% actual=+1.25%
+  FY 2017-18 (h=-6) : median|gap|=4.12pp (imp-adj 3.96pp)  within2pp= 7/20  total model=-12.40% actual=-12.47%
+  FY 2018-19 (h=-5) : median|gap|=3.54pp (imp-adj 3.69pp)  within2pp= 7/20  total model=-10.38% actual=-10.31%
+  FY 2019-20 (h=-4) [COVID] : median|gap|=5.01pp (imp-adj 4.72pp)  within2pp= 4/20  total model=-11.11% actual=-10.13%
+  FY 2020-21 (h=-3) [COVID] : median|gap|=5.18pp (imp-adj 4.68pp)  within2pp= 1/20  total model=-10.87% actual=-8.64%
+  FY 2021-22 (h=-2) : median|gap|=4.14pp (imp-adj 3.57pp)  within2pp= 3/20  total model=-7.02% actual=-5.15%
+  FY 2022-23 (h=-1) : median|gap|=1.44pp (imp-adj 1.39pp)  within2pp=13/20  total model=-2.50% actual=-1.58%
+  FY 2024-25 (h=+1) : median|gap|=1.65pp (imp-adj 1.64pp)  within2pp=14/20  total model=+1.88% actual=+1.25%
 
   Per-division annualised growth bias (model − actual, pp/yr; +ve = over-predicts):
     B   Mining                  +3.83 pp/yr (n=3)
@@ -100,6 +101,8 @@ NULL
   [OK] employment_mapping.csv
   Base-year: employment=15348'000  hours=23419722'000  GVA/hour $48–$634
   [OK] employment_eviews.prg
+  [OK] import_intensity.csv
+  [OK] import_adjust.prg
 
 ════ SECTION 10 — SAVE OUTPUTS ═════════════════════════════
   [OK] io_model.rds
